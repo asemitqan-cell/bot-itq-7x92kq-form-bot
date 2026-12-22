@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>فورم</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --who:#6F8FB8; --who-t:#EEF3FA; --who-b:#C9D8EC;
+  --amt:#6FA88A; --amt-t:#EEF7F1; --amt-b:#C6E2D2;
+  --typ:#9A8BC2; --typ-t:#F4F1FA; --typ-b:#D9D1EC;
+  --acc:#D49A6A; --acc-t:#FBF2E9; --acc-b:#EBD3BC;
+  --dat:#6FAAA6; --dat-t:#EAF6F5; --dat-b:#C3E0DD;
+  --msc:#9AA3AE; --msc-t:#F4F5F7; --msc-b:#DADFE5;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#F7F5F0;color:#2F3A45;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:16px}
+body{padding:12px 12px 120px}
+h1{font-size:18px;margin:4px 4px 12px;text-align:center;color:#2F3A45}
+.card{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(60,50,30,.10)}
+.lab{display:inline-block;color:#fff;font-weight:700;font-size:15px;padding:4px 12px;border-radius:999px;margin-bottom:10px}
+.lab small{font-weight:400;opacity:.9}
+input[type=text],input[type=date],input[type=search],select{width:100%;font:inherit;padding:12px;border-radius:10px;border:2px solid;color:#0F172A;outline:none}
+input:focus,select:focus{box-shadow:0 0 0 3px rgba(15,23,42,.15)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex:1 1 calc(50% - 8px);min-width:120px;font:inherit;text-align:right;padding:11px 12px;border-radius:10px;border:2px solid;cursor:pointer;color:#2F3A45}
+.chip.sel{color:#fff;font-weight:700}
+.chip .num{display:block;font-size:12px;opacity:.85;direction:ltr;text-align:right}
+.sub{font-size:13px;font-weight:700;margin:10px 0 6px;color:#5B6672}
+.sub:first-of-type{margin-top:0}
+select[size]{padding:4px}
+select option{padding:8px}
+.picked{margin-top:6px;font-size:14px;font-weight:700}
+.sum{background:#FFFFFF;color:#2F3A45;border:2px solid #E7E1D5}
+.sum h2{font-size:16px;margin:0 0 8px}
+.sum .row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #EEE9DE;font-size:15px}
+.sum .row:last-child{border:0}
+.sum .k{opacity:.8}
+.sum .miss{color:#C97B6B}
+.sum .v{font-weight:700;text-align:left}
+.btn{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#6FA88A;color:#fff;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:18px;padding:15px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.btn:disabled{background:#94A3B8}
+.warn{background:#FBF2E9;border:2px solid #EBD3BC;border-radius:12px;padding:10px;margin-bottom:12px;font-size:14px}
+.note{font-size:13px;color:#475569;margin:-4px 4px 12px;text-align:center}
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div id="who" class="note"></div>
+<div id="warn"></div>
+<div id="form"></div>
+<div class="card sum" id="sum"></div>
+<button class="btn" id="send">إرسال ✅</button>
+
+<script>
+const DATA = {"titles": {"pay": "فورم دفعة عميل", "opay": "فورم دفعة عميل", "cash": "فورم حركة الخزنة", "sup": "فورم موردين", "exp": "فورم مصروف", "inc": "فورم إيراد", "cus": "فورم عهدة", "adv": "فورم سلفة", "sale": "فورم مبيعات", "xfer": "فورم تحويل بين الحسابات", "buy": "فورم شراء أصل", "gen": "فورم إنشاء قيد", "tsearch": "فورم بحث برقم الوصل", "tcount": "فورم جرد الخزنة (عدّ فعلي)"}, "types": ["دفعة التعاقد 75 %", "دفعة التوريد 95 %", "دفعة الاستلام", "رسوم معاينه", "رسوم صيانه"], "opts": [["cash", "الخزينة الرئيسية", "💵 الخزينة الرئيسية"], ["cash", "الخزينة الفرعية", "💵 الخزينة الفرعية"], ["bank", "بنك البركة", "🏦 بنك البركة"], ["bank", "بنك QNB الشخصي (أحمد رأفت)", "🏦 بنك QNB الشخصي (أحمد رأفت)"], ["bank", "أخرى", "🏦 أخرى"], ["wallet", "فودافون كاش", "📱 فودافون كاش"], ["wallet", "فودافون كاش (المحفظة الاحتياطية)", "📱 فودافون كاش المحفظة الاحتياطية"], ["wallet", "محفظة مستر جمعة", "📱 م/ محمد جمعة"]], "nums": {"فودافون كاش": "01020401577", "محفظة مستر جمعة": "01008557655"}, "sellers": ["م/ احمد رافت", "م/ محمد جمعه", "م/ محمد حسن", "م/ احمد خليل", "م/ جمعه عيد", "م/ عمرو جمال", "م/ يوسف شعبان", "م/ احمد عوض", "م/ احمد عطيه", "م/ هشام ابراهيم", "م/ شريف منصور", "م/ مصطفي عبد اللطيف", "م/ عبدالرحمن عفيفي", "م/ احمد علاء", "م/ محمد رافت", "م/ اسلم", "م/ محمد بسيوني", "م/ احمد مبروك", "م/ باسم فتحي"], "suppliers": ["البركة بلس", "ناصر فيجين جلاس", "م . صابر حسن شيش", "الامين ايما بن", "شركة foxywin", "رجب ارجات", "شرفه SHORFA", "المصطفى جلاس", "مكتب دواويين للإستشارات المالية", "شركة فودافون مصر", "احمد عيد لابيكس", "احمد مرسي كومبن ( الزيتون )", "احمد نحله بريمير", "أكابن مورد أصل", "الاتحاد", "الألومنيوم محمد ناصر", "الحلبي", "الشرقاوي", "الصفوة- ايمابين", "إيمابن", "ايمن ارجات", "سكاي", "ليمينيتيد", "محمد السيد الحداد", "محمود مزايا", "مدار شيش", "مصطفى (بليسيه)", "هيثم-كرافت", "وليد زجاج", "وين تاج-كومبن", "وينتك المريوطية", "supreme مورد ديكونيك", "شركة الامل", "مورد نقدي"], "stypes": ["الدفعات", "خصومات", "قيمة المشتريات", "مرتجعات المشتريات", "رصيد إفتتاحى"], "pitems": ["تكلفة زجاج", "مخزن المواد الخام", "مخزن تحت التشغيل", "مخزن منتج نهائى", "بضاعة بالطريق"], "blocked": ["مرتجعات المشتريات", "رصيد إفتتاحى"], "ctypes": ["عهدة مؤقتة", "عهدة مستديمة", "رد عهدة", "تسوية عهدة"], "atypes": ["سلفة", "رد سلفة"], "emps": ["احمد عوض انور معروف", "بهاء فارس ابراهيم حسن", "جمعه عيد جمعه احمد", "جهاد طارق فاروق محمد", "حازم سلامه موسى على", "شريف مصطفي محمد عبدالرحيم", "عبدالرحمن اشرف أبوالقاسم ياسين", "عبدالرحمن محمد سيد عثمان", "عبدالله أسامة عبدالله محمد الشاهد", "عمر عادل سلطان أبوالقاسم", "عمرو جمال سليمان عبدالغنى", "محمد ايهاب محرم عبدالحميد", "محمد حسن محمد عبدالله عفيفي", "محمد حسن ياسين حسن", "محمد خير عبدالمجيد غنام", "محمود سمير ابوالاسعاد السيد فرج", "محمود مراد محمد محمد احمد الروبى", "مصطفى سيد محمد محمد مصطفى", "مصطفى محمد عبداللطيف امين طوطح", "هبة الله رأفت", "هشام ابراهيم عبدالجواد عبدالرازق", "ياسمين عبدالحافظ", "يحى عبدالجواد هلال عبدالجواد غريب", "احمد اسامه حسن مجرب محمد", "احمد رأفت حلمى عكاشة احمد", "احمد سعد محمود طه", "احمد عبدالله السيد مبروك", "أحمد عطيه ميزار على", "احمد محمد جمال الدين عبدالله", "احمد محمد سعيد عبدالفتاح سمك", "اسلام محمد ابوبكر حسن", "اسلام محمد جمال الدين عبدالله", "اسلام محمود فرحات محمد", "اسلم مجدى عوض ابراهيم", "اشواق مشهور", "ايهاب حامد محمد حامد صالح", "باسم فتحي كامل علي", "برنس عبدالصادق سيد محمد", "بسام محمد رفاعى محمد", "بكرى رمضان بكرى محمد", "جبريل شعبان جبريل عبادى", "خميس فراج خميس سلامه", "سالمان نجيب محمد على عبدالعال", "شعبان حسن بيومى محمد ابراهيم", "عاطف فوزى حمد عبدالرحمن", "عبدالحميد خالد عبدالله", "عبدالرحمن احمد حامد عبده سالم", "عبدالرحمن عمر", "عبدالرحمن فوزى خليل محمد خليل", "عبدالرحمن محمد مخزن", "عبدالله فرج محمود جمعه خميس", "على عماد على راشد محمد", "على فوزى احمد عبدالرحمن", "عمر مصطفى اصلان يوسف", "محسن فراس عبدالحى", "محمد ابراهيم السيد بسيوني", "محمد ابراهيم السيد حسين", "محمد احمد محمد على ابراهيم", "محمد اشرف تركيبات", "محمد ايمن طه ابراهيم طه مصطفي", "محمد جمعه عبدربه عبدالرحمن", "محمد حربى عويس عبدالتواب", "محمد رأفت حلمى عكاشة", "محمد صالح", "محمد عبدالرحمن المشرقي", "محمد عبدالمقصود عبدالعاطى عبدالمقصود", "محمد على محمد جمعه السيد", "محمد فرج محمود جمعه", "محمد كيلانى دريس عامر عزيز", "محمد مصطفى مفتاح أحمد", "محمد مصطفي محمد امين", "محمود هانى احمد حسن", "مصطفى عبدالبصير على العزب", "مصطفى محمد عبدالعزيز محمد", "موسى حسن سعيد موسى فضل", "هاني عبدالتواب", "ياسر احمد صابر عبدالعظيم طه", "يحيي عاطف احمد برزى عبدالعال", "يوسف صبحى عبدالسميع عبدالحميد", "يوسف عادل جلال محمد", "هانى المشرقي", "محمد سالم", "اسلام المشرقي", "محمد ايمن المشرقي", "جمال بهي الدين", "عبد الرحمن محمد جمعة", "صلاح الزمر", "عاصم حسام طه"], "exp": {"l1": ["م_عموميه_واداريه", "م_البيع_والتوزيع", "تكاليف_النشاط", "م_تسويقيه", "الصدقات_والتبرعات"], "l2": {"م_عموميه_واداريه": ["الاجور_والمرتبات", "اتعاب_مهنية", "ادوات مكتبية", "اكراميات", "أمن وحراسة", "انتقالات", "ايجار", "إستهلاك_الغاز", "إستهلاك_الكهرباء", "إستهلاك_المياه", "برامج_ومستلزمات_كمبيوتر", "تليفونات_وانترنت", "سفر ورحلات", "رسوم_وغرامات", "شحن وبريد", "صيانة_عامه", "ضيافه_واستقبال", "م_التأمينات_الاجتماعية", "م_التأمينات_الصحية", "م_بنكية", "م_السيارات", "م_بوفيه_ونظافة", "م_نثرية", "اهلاك_الاصوال_الثابته", "مشال_وتحميل", "بريد ومراسلات", "دورات_تدريبية", "مطبوعات", "ديون_معدومة", "الصدقات_والتبرعات", "م._ضرائب", "م.ترفيهية", "رعاية_طبية"], "م_البيع_والتوزيع": ["الاجور_والمرتبات", "ادوات مكتبية", "اكراميات", "أمن وحراسة", "انتقالات", "ايجار", "برامج_ومستلزمات_كمبيوتر", "تليفونات_وانترنت", "صيانة_عامه", "ضيافه_واستقبال", "م_التأمينات_الاجتماعية", "م_التأمينات_الصحية", "م_بوفيه_ونظافة", "م_السيارات", "م_نثرية", "نقل_وشحن", "إستهلاك_الغاز", "إستهلاك_الكهرباء", "إستهلاك_المياه", "دورات_تدريبية", "م. توالف", "مشال_وتحميل", "اهلاك_الاصوال_الثابته", "مطبوعات", "م. الشحن والنقل", "خصم مسموح به"], "تكاليف_النشاط": ["تكاليف_نشاط_ثابتة", "تكاليف_نشاط_متغيرة", "تكلفة_البضاعة_المباعة"], "م_تسويقيه": ["الاجور_والمرتبات", "دعاية_اعلان", "ندوات_ومعارض", "هدايا"], "الصدقات_والتبرعات": ["صدقات", "تبرعات"]}, "l3": {"الاجور_والمرتبات": ["أجر_أساسى", "عمولات_البيع", "عمولات_التحصيل", "مكافات", "بدل_إنتقالات", "بدل_سفر", "بدل_وجبة", "بدل زي و ملبوسات", "يوميات عمال", "أجر_إضافى"], "اتعاب_مهنية": ["محاسب_قانونى", "محاماه", "Freelancing", "توظيف"], "تليفونات_وانترنت": ["أرضى", "محمول", "أنترنت_ADSL", "أنترنت_USB_Modem", "Hosting_&_Domain", "شركة SMS Misr"], "م_بنكية": ["مصاريف كشف حساب", "اصدار دفاتر شيكات", "عمولة تحصيل شيكات", "مصاريف ارتداد شيك", "فوائد مدينة", "م.الصيانة الشهرية", "عمولة الحد الأدنى للحساب", "عمولات خطابات الضمان", "عمولة.سداد.المرتبات", "عمولات تحويل", "عمولة.التحصيل.بالفيزا", "عمولة.التحصيل.بالمحفظة.الإلكترونية", "مصاريف فح حساب"], "م_السيارات": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار", "جراج"], "اهلاك_الاصوال_الثابته": ["إهلاك_اثاث_ومكاتب", "إهلاك_أنظمة_الأمان_والمراقبة", "إهلاك_اجهزه_كمبيوتر_وملحقاتها", "إهلاك_مبانى_وعقارات", "إهلاك_اجهزه_كهربائية_وتكييف", "إهلاك_وسائل_اتصالات", "إهلاك_تجهيزات_وديكورات", "إهلاك_السيارات_والشاحنات", "إهلاك_الأدوات_ومعدات", "إهلاك_الآلات_والماكينات"], "الصدقات_والتبرعات": ["صدقات", "تبرعات"], "م._ضرائب": ["م. ضرائب كسب العمل", "م. ضرائب فواتير موردين", "م. ضرائب خصم المنبع"], "نقل_وشحن": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار_خارجي", "اهلاك_السيارة", "مرتب السائق"], "تكاليف_نشاط_ثابتة": ["الاجور_والمرتبات", "تليفونات_وانترنت", "ايجار", "ادوات مكتبية", "صيانة_عامه", "إستهلاك_الكهرباء", "إستهلاك_الغاز", "إستهلاك_المياه", "م_بوفيه_ونظافة", "م_نثرية", "أمن وحراسة", "برامج_ومستلزمات_كمبيوتر", "اهلاك_الاصوال_الثابته"], "تكاليف_نشاط_متغيرة": ["نقل_وشحن", "م_السيارات", "م.تعبئة_وتغليف", "انتقالات", "مطبوعات", "اكراميات", "مصاريف المصنع", "تكلفة زجاج", "تكلفة بيلسيه"], "تكلفة_البضاعة_المباعة": ["تكلفة المبيعات", "تكلفة مردودات المبيعات", "الخصم المكتسب"], "دعاية_اعلان": ["Facebook", "TikTok", "Linked in", "What's App", "مطبوعات"]}, "l4": {"الاجور_والمرتبات": ["أجر_أساسى", "عمولات_البيع", "عمولات_التحصيل", "مكافات", "بدل_إنتقالات", "بدل_سفر", "بدل_وجبة", "بدل زي و ملبوسات", "يوميات عمال", "أجر_إضافى"], "تليفونات_وانترنت": ["أرضى", "محمول", "أنترنت_ADSL", "أنترنت_USB_Modem", "Hosting_&_Domain", "شركة SMS Misr"], "اهلاك_الاصوال_الثابته": ["إهلاك_اثاث_ومكاتب", "إهلاك_أنظمة_الأمان_والمراقبة", "إهلاك_اجهزه_كمبيوتر_وملحقاتها", "إهلاك_مبانى_وعقارات", "إهلاك_اجهزه_كهربائية_وتكييف", "إهلاك_وسائل_اتصالات", "إهلاك_تجهيزات_وديكورات", "إهلاك_السيارات_والشاحنات", "إهلاك_الأدوات_ومعدات", "إهلاك_الآلات_والماكينات"], "نقل_وشحن": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار_خارجي", "اهلاك_السيارة", "مرتب السائق"], "م_السيارات": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار", "جراج"], "م.تعبئة_وتغليف": ["فلايرات"]}}, "assets": {"classes": ["اثاث_ومكاتب", "أنظمة_الأمان_والمراقبة", "اجهزه_كمبيوتر_وملحقاتها", "مباني_وعقارات", "اجهزه_كهربائية_وتكييف", "وسائل_اتصالات", "تجهيزات_وديكورات", "الأراضى", "السيارات_والشاحنات", "الأدوات_ومعدات", "الآلات_والماكينات"], "items": {"اثاث_ومكاتب": ["كرسى مكتب", "دولاب", "ترابيزة اجتماعات", "سجاد", "خزينة كاشير", "مكتب"], "أنظمة_الأمان_والمراقبة": ["كاميرات مراقبه", "طفايات حريق", "جهاز DVR"], "اجهزه_كمبيوتر_وملحقاتها": ["هارد ديسك خارجي", "طابعات", "جهاز ديسك توب", "جهاز لاب توب", "داتا شو", "ماكينة تصوير"], "اجهزه_كهربائية_وتكييف": ["مبرد مياه", "مروحة ستاند", "فلتر7 مراحل", "مروحة سقف", "ثلاجة", "شاشة عرض", "ريسيفر", "سخان مياه", "تكييف", "ستائر كهربائية", "ماكينة البصمة", "أجهزة باركود", "ميزان كهربائى", "مروحة حائط", "ميكرويف", "مكواة كهربائية", "أنابيب غاز", "كمبروسر هواء", "تليفيزيون", "ليدات تصوير", "معدات تصوير", "كاميرات تصوير", "ماكمينة قهوه"], "وسائل_اتصالات": ["جهاز تليفون ارضي", "جهاز تليفون محمول", "جهاز تابلت"], "تجهيزات_وديكورات": ["تجهيزات المخزن الرئيسى"]}}, "tree": {"l1": ["الارصدة الافتتاحية", "الاصول_طويله_الاجل", "الاصول_المتداوله", "حقوق_الملكيه", "الالتزامات_طويلة_الأجل", "الالتزامات_المتداوله", "ايرادات_النشاط", "م_عموميه_واداريه", "م_البيع_والتوزيع", "تكاليف_النشاط", "م_تسويقيه", "الصدقات_والتبرعات", "إيرادات_أخرى", "م_تمويلية", "ضريبة الدخل"], "l2": {"الارصدة الافتتاحية": [], "الاصول_طويله_الاجل": ["الاصول_الثابته", "مجمع_اهلاك_الاصول_الثابته", "الاصول_غير_الملموسة", "مشروعات_تحت_التنفيذ", "أصول_أخرى", "إستثمارات_فى_شركات_شقيقة", "ودائع_طويلة_الأجل"], "الاصول_المتداوله": ["العملاء", "النقدية_بالخزينة", "النقدية_بالبنوك", "أوراق_القبض", "شيكات_تحت_التحصيل", "المخزون", "مدينون_وارصده_مدينة", "المصروفات_المدفوعة_مقدما", "جاري_شركات_شقيقة", "مخزون بضاعة الأمانة"], "حقوق_الملكيه": ["رأس_المال", "جاري_الشركاء", "الأرباح_المحتجزة", "أرباح_الفترة", "الاحتياطيات"], "الالتزامات_طويلة_الأجل": ["اوراق_الدفع_طويله_الاجل", "قروض_طويله_الاجل", "المخصصات", "حسابات_المستثمرين"], "الالتزامات_المتداوله": ["الموردين", "أوراق_الدفع", "دائنون_وارصده_دائنة", "المصروفات_المستحقة", "قروض_قصيرة_الأجل", "عملاء_دفعات_مقدمة", "الإيرادات_غير_المحققة"], "ايرادات_النشاط": ["المبيعات", "المردودات", "خصم_مسموح_به"], "م_عموميه_واداريه": ["الاجور_والمرتبات", "اتعاب_مهنية", "ادوات مكتبية", "اكراميات", "أمن وحراسة", "انتقالات", "ايجار", "إستهلاك_الغاز", "إستهلاك_الكهرباء", "إستهلاك_المياه", "برامج_ومستلزمات_كمبيوتر", "تليفونات_وانترنت", "سفر ورحلات", "رسوم_وغرامات", "شحن وبريد", "صيانة_عامه", "ضيافه_واستقبال", "م_التأمينات_الاجتماعية", "م_التأمينات_الصحية", "م_بنكية", "م_السيارات", "م_بوفيه_ونظافة", "م_نثرية", "اهلاك_الاصوال_الثابته", "مشال_وتحميل", "بريد ومراسلات", "دورات_تدريبية", "مطبوعات", "ديون_معدومة", "الصدقات_والتبرعات", "م._ضرائب", "م.ترفيهية", "رعاية_طبية"], "م_البيع_والتوزيع": ["الاجور_والمرتبات", "ادوات مكتبية", "اكراميات", "أمن وحراسة", "انتقالات", "ايجار", "برامج_ومستلزمات_كمبيوتر", "تليفونات_وانترنت", "صيانة_عامه", "ضيافه_واستقبال", "م_التأمينات_الاجتماعية", "م_التأمينات_الصحية", "م_بوفيه_ونظافة", "م_السيارات", "م_نثرية", "نقل_وشحن", "إستهلاك_الغاز", "إستهلاك_الكهرباء", "إستهلاك_المياه", "دورات_تدريبية", "م. توالف", "مشال_وتحميل", "اهلاك_الاصوال_الثابته", "مطبوعات", "م. الشحن والنقل", "خصم مسموح به"], "تكاليف_النشاط": ["تكاليف_نشاط_ثابتة", "تكاليف_نشاط_متغيرة", "تكلفة_البضاعة_المباعة"], "م_تسويقيه": ["الاجور_والمرتبات", "دعاية_اعلان", "ندوات_ومعارض", "هدايا"], "الصدقات_والتبرعات": ["صدقات", "تبرعات"], "إيرادات_أخرى": ["فروق خزينة", "فوائد بنكية", "أرباح بيع خردة", "أرباح وخسائر رأسمالية", "أرباح وخسائر فروق العملة", "أرباح وخسائر بيع أصول ثابتة", "أرباح وخسائر إعادة تقييم الأصول الثابتة", "أرباح وخسائر إعادة تقييم المخزون", "أيرادات مقابل عمليات النقل", "خصم مكتسب", "مصروفات مسترده"], "م_تمويلية": [], "ضريبة الدخل": []}, "kids": {"دعاية_اعلان": ["Facebook", "TikTok", "Linked in", "What's App", "مطبوعات"], "الاجور_والمرتبات": ["أجر_أساسى", "عمولات_البيع", "عمولات_التحصيل", "مكافات", "بدل_إنتقالات", "بدل_سفر", "بدل_وجبة", "بدل زي و ملبوسات", "يوميات عمال", "أجر_إضافى"], "تكلفة_البضاعة_المباعة": ["تكلفة المبيعات", "تكلفة مردودات المبيعات", "الخصم المكتسب"], "تكاليف_نشاط_متغيرة": ["نقل_وشحن", "م_السيارات", "م.تعبئة_وتغليف", "انتقالات", "مطبوعات", "اكراميات", "مصاريف المصنع", "تكلفة زجاج", "تكلفة بيلسيه"], "م.تعبئة_وتغليف": ["فلايرات"], "م_السيارات": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار", "جراج"], "نقل_وشحن": ["وقود", "زيوت", "قطع_غيار", "صيانة", "م_تراخيص", "رسوم_طريق_كارتات", "ايجار_خارجي", "اهلاك_السيارة", "مرتب السائق"], "تكاليف_نشاط_ثابتة": ["الاجور_والمرتبات", "تليفونات_وانترنت", "ايجار", "ادوات مكتبية", "صيانة_عامه", "إستهلاك_الكهرباء", "إستهلاك_الغاز", "إستهلاك_المياه", "م_بوفيه_ونظافة", "م_نثرية", "أمن وحراسة", "برامج_ومستلزمات_كمبيوتر", "اهلاك_الاصوال_الثابته"], "اهلاك_الاصوال_الثابته": ["إهلاك_اثاث_ومكاتب", "إهلاك_أنظمة_الأمان_والمراقبة", "إهلاك_اجهزه_كمبيوتر_وملحقاتها", "إهلاك_مبانى_وعقارات", "إهلاك_اجهزه_كهربائية_وتكييف", "إهلاك_وسائل_اتصالات", "إهلاك_تجهيزات_وديكورات", "إهلاك_السيارات_والشاحنات", "إهلاك_الأدوات_ومعدات", "إهلاك_الآلات_والماكينات"], "تليفونات_وانترنت": ["أرضى", "محمول", "أنترنت_ADSL", "أنترنت_USB_Modem", "Hosting_&_Domain", "شركة SMS Misr"], "م._ضرائب": ["م. ضرائب كسب العمل", "م. ضرائب فواتير موردين", "م. ضرائب خصم المنبع"], "الصدقات_والتبرعات": ["صدقات", "تبرعات"], "م_بنكية": ["مصاريف كشف حساب", "اصدار دفاتر شيكات", "عمولة تحصيل شيكات", "مصاريف ارتداد شيك", "فوائد مدينة", "م.الصيانة الشهرية", "عمولة الحد الأدنى للحساب", "عمولات خطابات الضمان", "عمولة.سداد.المرتبات", "عمولات تحويل", "عمولة.التحصيل.بالفيزا", "عمولة.التحصيل.بالمحفظة.الإلكترونية", "مصاريف فح حساب"], "اتعاب_مهنية": ["محاسب_قانونى", "محاماه", "Freelancing", "توظيف"], "المصروفات_المستحقة": ["العمولات_المستحقة", "المرتبات_المستحقة", "إيجارت مستحقة", "الحوافز_المستحقة"], "دائنون_وارصده_دائنة": ["دائنى_الأصول_الثابتة", "المدفوع_تحت_حساب_الزكاة", "هيئة_التأمينات_الإجتماعية", "ضريبة_القيمة_المضافة", "مأمورية_ضرائب_الخصم_والتحصيل", "مصلحة_الضرائب_العامة", "مأمورية_ضرائب_كسب_العمل", "تأمينات_من_الغير", "صندوق مكافأت العاملين"], "الموردين": ["مكتب دواويين للإستشارات المالية", "شركة فودافون مصر", "احمد عيد لابيكس", "احمد مرسي كومبن ( الزيتون )", "احمد نحله بريمير", "أكابن مورد أصل", "الاتحاد", "الألومنيوم محمد ناصر", "الامين ايما بن", "البركة بلس", "الحلبي", "الشرقاوي", "الصفوة- ايمابين", "المصطفى جلاس", "إيمابن", "ايمن ارجات", "رجب ارجات", "سكاي", "شرفه SHORFA", "ليمينيتيد", "م . صابر حسن شيش", "محمد السيد الحداد", "محمود مزايا", "مدار شيش", "مصطفى (بليسيه)", "ناصر فيجين جلاس", "هيثم-كرافت", "وليد زجاج", "وين تاج-كومبن", "وينتك المريوطية", "supreme مورد ديكونيك", "شركة الامل", "مورد نقدي", "شركة foxywin"], "الأرباح_المحتجزة": ["أرباح أعوام سابقة", "أرباح_العام السابق"], "جاري_الشركاء": ["جارى الشريك  احمد رافت", "جارى الشريك  محمد جمعه"], "رأس_المال": ["رأس مال الشريك احمد رافت", "رأس مال الشريك محمد جمعه"], "المصروفات_المدفوعة_مقدما": ["التأمينات الصحية", "إيجار المقر", "إشتراك سيستم الحسابات"], "مدينون_وارصده_مدينة": ["سلف_العاملين", "العهد_المستديمة", "العهد_المؤقتة", "ضرائب_خصم_المنبع", "مدينون_متنوعون", "التأمينات_لدى_الغير"], "التأمينات_لدى_الغير": ["تأمين إيجار المقر الإدارى بأكتوبر", "تأمين إيجار مقر المصنع بالهرم"], "المخزون": ["مخزن المواد الخام", "مخزن تحت التشغيل", "مخزن منتج نهائى", "بضاعة بالطريق"], "النقدية_بالبنوك": ["بنك_البركة_شركة", "بنك_QNB شخصى أحمد رأفت", "بنك_CIB شخصى أحمد رأفت", "بنك_QNB دولار أمريكى شخصى أحمد رأفت", "حساب_فودافون_كاش", "حساب_فودافون_كاش ( المحفظة الاحتياطية )", "البنك_الأهلى_المصرى", "بنك_مصر", "بنك CIB دولار أمريكى", "البريد_المصري", "حساب مصاري", "إيداعات_تحت_التحصيل"], "النقدية_بالخزينة": ["الخزينة_الرئيسية", "خزينة المناديب", "الخزينه الفرعيه", "خزينة الفروع", "خزينة_الإيداعات_الوسيطة", "الخزينة_الرئيسية_دولار_أمريكى", "الخزينة_الرئيسية_ريال_سعودى"], "مشروعات_تحت_التنفيذ": ["مشروع سيستم Odoo"], "مجمع_اهلاك_الاصول_الثابته": ["مجمع_إهلاك_اثاث_ومكاتب", "مجمع_إهلاك_أنظمة_الأمان_والمراقبة", "مجمع_إهلاك_اجهزه_كمبيوتر_وملحقاتها", "مجمع_إهلاك_مبانى_وعقارات", "مجمع_إهلاك_اجهزه_كهربائية_وتكييف", "مجمع_إهلاك_وسائل_اتصالات", "مجمع_إهلاك_تجهيزات_وديكورات", "مجمع_إهلاك_السيارات_والشاحنات", "مجمع_إهلاك_الأدوات_ومعدات", "مجمع_إهلاك_الآلات_والماكينات"], "الاصول_الثابته": ["اثاث_ومكاتب", "أنظمة_الأمان_والمراقبة", "اجهزه_كمبيوتر_وملحقاتها", "مباني_وعقارات", "اجهزه_كهربائية_وتكييف", "وسائل_اتصالات", "تجهيزات_وديكورات", "الأراضى", "السيارات_والشاحنات", "الأدوات_ومعدات", "الآلات_والماكينات"], "تجهيزات_وديكورات": ["تجهيزات المخزن الرئيسى"], "وسائل_اتصالات": ["جهاز تليفون ارضي", "جهاز تليفون محمول", "جهاز تابلت"], "اجهزه_كهربائية_وتكييف": ["مبرد مياه", "مروحة ستاند", "فلتر7 مراحل", "مروحة سقف", "ثلاجة", "شاشة عرض", "ريسيفر", "سخان مياه", "تكييف", "ستائر كهربائية", "ماكينة البصمة", "أجهزة باركود", "ميزان كهربائى", "مروحة حائط", "ميكرويف", "مكواة كهربائية", "أنابيب غاز", "كمبروسر هواء", "تليفيزيون", "ليدات تصوير", "معدات تصوير", "كاميرات تصوير", "ماكمينة قهوه"], "اجهزه_كمبيوتر_وملحقاتها": ["هارد ديسك خارجي", "طابعات", "جهاز ديسك توب", "جهاز لاب توب", "داتا شو", "ماكينة تصوير"], "أنظمة_الأمان_والمراقبة": ["كاميرات مراقبه", "طفايات حريق", "جهاز DVR"], "اثاث_ومكاتب": ["كرسى مكتب", "دولاب", "ترابيزة اجتماعات", "سجاد", "خزينة كاشير", "مكتب"]}}, "inc": {"l1": ["م_عموميه_واداريه"], "l2": {"م_عموميه_واداريه": ["م_بنكية"]}, "l3": {"م_بنكية": ["عمولات تحويل", "مصاريف كشف حساب", "اصدار دفاتر شيكات", "عمولة تحصيل شيكات", "مصاريف ارتداد شيك", "فوائد مدينة", "م.الصيانة الشهرية", "عمولة الحد الأدنى للحساب", "عمولات خطابات الضمان", "عمولة.سداد.المرتبات", "عمولة.التحصيل.بالفيزا", "عمولة.التحصيل.بالمحفظة.الإلكترونية", "مصاريف فح حساب"]}}};
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const qs = new URLSearchParams(location.search);
+const TYPE = qs.get('f') || 'pay';
+const WHO = qs.get('who') || '';
+let PRE = {};
+try { if (qs.get('pre')) PRE = JSON.parse(decodeURIComponent(escape(atob(qs.get('pre').replace(/-/g,'+').replace(/_/g,'/'))))); } catch(e) {}
+
+const GROUPS = {
+  who:{c:'--who',t:'--who-t',b:'--who-b'}, amt:{c:'--amt',t:'--amt-t',b:'--amt-b'},
+  typ:{c:'--typ',t:'--typ-t',b:'--typ-b'}, acc:{c:'--acc',t:'--acc-t',b:'--acc-b'},
+  dat:{c:'--dat',t:'--dat-t',b:'--dat-b'}, msc:{c:'--msc',t:'--msc-t',b:'--msc-b'}
+};
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const fixDigits = s => String(s).replace(/[٠-٩]/g, d => AR.indexOf(d)).replace(/[٫]/g,'.').replace(/[٬,]/g,'');
+const pretty = s => String(s).replace(/_/g,' ').replace(/\s*\d+(?:[.,]\d+)?\s*[%٪]/g,'').replace(/\s{2,}/g,' ').trim();
+const today = () => { const d=new Date(), p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
+const isCash = a => a && a.kind === 'cash';
+const STL = 'تسوية عهدة';
+
+// ---------- تعريف الحقول لكل فورم ----------
+const T = (key,label,g,req=true) => ({key,label,kind:'text',g,req});
+const N = (key,label='المبلغ') => ({key,label,kind:'num',g:'amt',req:true});
+const C = (key,label,g,list,req=true) => ({key,label,kind:'choice',g,req,list});
+const ACC = (key,label) => ({key,label,kind:'acc',g:'acc',req:true});
+const DT = () => ({key:'date',label:'التاريخ',kind:'date',g:'dat',req:true});
+const VCH = (...keys) => ({key:'voucher',label:'رقم الوصل',kind:'text',g:'acc',req:true,
+  show:v => keys.some(k => isCash(v[k]))});
+const TR = (key,label) => ({key,label,kind:'tree',g:'typ',req:true});
+const lvl = (root) => [
+  C('l1', root==='exp'?'نوع المصروف':'نوع الإيراد','typ', v => DATA[root].l1),
+  C('l2','البند','typ', v => (DATA[root].l2[v.l1]||[])),
+  {...C('l3','التفصيل','typ', v => (DATA[root].l3[v.l2]||[])), show:v => (DATA[root].l3[v.l2]||[]).length>0},
+  {...C('l4','تفصيل أدق','typ', v => ((DATA[root].l4||{})[v.l3]||[])), show:v => ((DATA[root].l4||{})[v.l3]||[]).length>0}
+];
+const FORMS = {
+  pay: () => [T('client','اسم العميل','who'), N('amount'), C('ptype','نوع الدفعة','typ',()=>DATA.types), ACC('acc','الدفع تم من'), VCH('acc'), T('project','رقم المشروع','msc',false), DT(), T('notes','ملاحظات','msc',false)],
+  opay: () => [C('seller','البياع','who',()=>DATA.sellers), T('client','اسم العميل','who'), N('amount'), C('ptype','نوع الدفعة','typ',()=>DATA.types), ACC('acc','الدفع تم من'), VCH('acc'), T('project','رقم المشروع','msc',false), DT(), T('notes','ملاحظات','msc',false)],
+  cash: () => [C('kind','النوع','typ',()=>['إيراد','صرف']),
+               T('party', null,'who'), T('bayan','البيان','msc'), N('amount'), DT(), T('voucher','رقم الوصل','acc')],
+  sup: () => [C('supplier','المورد','who',()=>DATA.suppliers), C('stype','النوع','typ',()=>DATA.stypes),
+              {...C('pitem','بند المشتريات','typ',()=>DATA.pitems), show:v => v.stype==='قيمة المشتريات'}, N('amount'),
+              {...ACC('acc','اتدفع من'), show:v => v.stype===DATA.stypes[0]}, VCH('acc'), DT()],
+  exp: () => [...lvl('exp'), N('amount'), ACC('acc','اتدفع من'), VCH('acc'), DT(), T('note','ملاحظة','msc',false)],
+  inc: () => [...lvl('inc'), N('amount'), ACC('acc','اتحصّل في'), VCH('acc'), DT(), T('note','ملاحظة','msc',false)],
+  cus: () => [C('ctype','نوع العهدة','typ',()=>DATA.ctypes),
+              ...[C('emp','الموظف','who',()=>DATA.emps), N('amount'), ACC('acc','الحساب'), VCH('acc'), DT()]
+                .map(x => ({...x, show: v => v.ctype !== STL && (!x.show || x.show(v))}))],
+  adv: () => [C('atype','النوع','typ',()=>DATA.atypes), C('emp','الموظف','who',()=>DATA.emps), N('amount'), ACC('acc','الحساب'), VCH('acc'), DT()],
+  sale: () => [C('seller','البياع','who',()=>DATA.sellers), T('client','اسم العميل','who'), T('project','رقم المشروع','msc'), N('amount'), DT()],
+  xfer: () => [ACC('acc','التحويل من'), ACC('acc2','التحويل إلى'), N('amount'), VCH('acc','acc2'), DT()],
+  buy: () => [C('aclass','نوع الأصل','typ',()=>DATA.assets.classes),
+              {...C('aitem','الأصل','typ',v=>DATA.assets.items[v.aclass]||[],false), show:v => (DATA.assets.items[v.aclass]||[]).length>0},
+              N('amount'), ACC('acc','اتدفع من'),
+              {...C('supplier','المورد','who',()=>DATA.suppliers), show:v => !!v.acc && v.acc.kind==='credit'},
+              VCH('acc'), DT(), T('note','ملاحظة','msc',false)],
+  gen: () => [TR('dr','المدين'), TR('cr','الدائن'), N('amount'), DT(), T('bayan','البيان','msc'),
+              {...T('voucher','رقم القيد / الوصل','acc',false), req: cashTree()},
+              T('cc1','مركز تكلفة1','msc',false), T('cc2','مركز تكلفة2','msc',false), T('client','اسم العميل','who',false),
+              T('project','رقم المشروع','msc',false), T('age','عمر الدين','msc',false)]
+};
+const BATCH = ['sup','exp','inc','cus','adv','sale','xfer','buy','gen'];
+const MAX_ROWS = 30;
+
+const S = { vals:{}, dateMode:'today', batch:false, rows:[], typing:{} };
+const nkey = s => String(s||'').replace(/[\s_.]+/g,'');
+function cashTree() {
+  return ['dr','cr'].some(k => { const p = S.vals[k]; return p && p.length > 1 && nkey(p[1]) === nkey('النقدية_بالخزينة'); });
+}
+const canBatch = () => BATCH.includes(TYPE) && !qs.get('nb') && !(TYPE === 'cus' && S.vals.ctype === STL);
+const batchOn = () => S.batch && canBatch();
+const needVoucher = () => ['acc','acc2'].some(k => isCash(S.vals[k])) || (TYPE === 'gen' && cashTree());
+const num = s => { const n = parseFloat(fixDigits(s || '')); return isNaN(n) ? 0 : n; };
+const filled = () => S.rows.filter(r => r.a || r.c || r.w);
+Object.assign(S.vals, PRE);
+if (!S.vals.date) S.vals.date = today();
+S.dateMode = S.vals.date === today() ? 'today' : 'other';
+if (TYPE === 'cash') S.vals.voucher = S.vals.voucher || '';
+
+function fields() {
+  const f = (FORMS[TYPE] || FORMS.pay)();
+  const perRow = batchOn() ? ['amount','voucher'].concat(TYPE === 'sale' ? ['project'] : []) : [];
+  return f.filter(x => (!x.show || x.show(S.vals)) && !perRow.includes(x.key)).map(x => {
+    if (x.key === 'party') return {...x, label: S.vals.kind === 'صرف' ? 'اسم المستلم' : (S.vals.kind === 'إيراد' ? 'اسم اللي دفع' : 'اسم اللي دفع / المستلم')};
+    return x;
+  });
+}
+
+// ---------- الرسم ----------
+function el(tag, attrs={}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => e.append(c && c.nodeType ? c : document.createTextNode(c ?? '')));
+  return e;
+}
+const col = (g,k) => getComputedStyle(document.documentElement).getPropertyValue(GROUPS[g][k]).trim();
+
+function chip(g, text, selected, onclick, sub) {
+  const b = el('button', {type:'button', class:'chip'+(selected?' sel':'')}, (selected?'● ':'○ ') + text);
+  b.style.background = selected ? col(g,'c') : col(g,'t');
+  b.style.borderColor = selected ? col(g,'c') : col(g,'b');
+  if (sub) b.append(el('span', {class:'num'}, sub));
+  b.onclick = onclick;
+  return b;
+}
+
+function textInput(f) {
+  const i = el('input', {type:'text', autocomplete:'off', placeholder:'اكتب هنا'});
+  if (f.kind === 'num') { i.setAttribute('inputmode','decimal'); i.placeholder = '0.00'; }
+  i.value = S.vals[f.key] ?? '';
+  i.style.background = col(f.g,'t'); i.style.borderColor = col(f.g,'b');
+  i.oninput = () => { S.vals[f.key] = i.value; summary(); };
+  return i;
+}
+
+function bigList(f, list) {
+  const box = el('div');
+  const s = el('input', {type:'search', placeholder:'🔍 اكتب جزء من الاسم للبحث'});
+  const sel = el('select', {size:'5'});
+  s.style.background = col(f.g,'t'); s.style.borderColor = col(f.g,'b');
+  sel.style.background = col(f.g,'t'); sel.style.borderColor = col(f.g,'b');
+  const picked = el('div', {class:'picked', style:'color:'+col(f.g,'c')});
+  const fill = () => {
+    const q = s.value.trim();
+    sel.innerHTML = '';
+    list.filter(x => !q || pretty(x).includes(q)).forEach(x => {
+      const o = el('option', {value:x}, pretty(x)); if (S.vals[f.key] === x) o.selected = true; sel.append(o);
+    });
+  };
+  const show = () => { picked.textContent = S.vals[f.key] ? '● ' + pretty(S.vals[f.key]) : ''; };
+  s.oninput = fill;
+  sel.onchange = () => { if ((DATA.blocked || []).includes(sel.value)) { blockedMsg(sel.value); return; } S.vals[f.key] = sel.value; show(); dependent(f.key); summary(); };
+  fill(); show();
+  box.append(s, el('div',{style:'height:6px'}), sel, picked);
+  return box;
+}
+
+function dependent(key) {
+  // لو اتغير حقل بيتحكم في اللي بعده: نمسح التابع ونعيد الرسم
+  const kill = {l1:['l2','l3','l4'], l2:['l3','l4'], l3:['l4'], aclass:['aitem'], stype:['acc','voucher','pitem'], kind:[]}[key];
+  if (kill) kill.forEach(k => delete S.vals[k]);
+  if (['l1','l2','l3','aclass','stype','acc','acc2','kind'].includes(key)) build();
+}
+
+function blockedMsg(x) {
+  const m = 'قيد ' + x + ' لسه مش متحدد، فماتسجلش حاجة. ارجع لمسؤول الحسابات. 🚫';
+  if (tg && tg.showAlert) tg.showAlert(m); else alert(m);
+}
+function choiceBlock(f) {
+  const list = f.list(S.vals) || [];
+  if (!list.length) return el('div', {class:'note'}, 'اختار الحقل اللي قبله الأول');
+  if (list.length > 12) return bigList(f, list);
+  const wrap = el('div', {class:'chips'});
+  list.forEach((x, i) => {
+    const c = chip(f.g, pretty(x), S.vals[f.key] === x, () => {
+      if ((DATA.blocked || []).includes(x)) { blockedMsg(x); return; }
+      S.vals[f.key] = x; dependent(f.key); build();
+    });
+    if (f.key === 'ptype' && i === 0) c.style.flex = '1 1 100%';
+    wrap.append(c);
+  });
+  return wrap;
+}
+
+function accBlock(f) {
+  const box = el('div');
+  const names = {cash:'💵 خزن', bank:'🏦 بنوك', wallet:'📱 محافظ', credit:'🧾 آجل'};
+  const all = TYPE === 'buy' ? DATA.opts.concat([['credit','آجل (على مورد)','🧾 آجل (على مورد)']]) : DATA.opts;
+  ['cash','bank','wallet','credit'].forEach(k => {
+    const items = all.filter(o => o[0] === k);
+    const curAcc = S.vals[f.key];
+    if (k === 'cash' && (TYPE === 'pay' || TYPE === 'opay') && !(curAcc && curAcc.kind === 'cash')) return;
+    if (!items.length) return;
+    box.append(el('div', {class:'sub'}, names[k]));
+    const wrap = el('div', {class:'chips'});
+    items.forEach(o => {
+      const cur = S.vals[f.key];
+      const sel = cur && cur.kind === o[0] && cur.method === o[1];
+      wrap.append(chip(f.g, o[2].replace(/^[^\s]+\s/, ''), sel, () => {
+        S.vals[f.key] = {kind:o[0], method:o[1]};
+        if (!o[1].startsWith('أخرى')) delete S.vals[f.key === 'acc' ? 'other_bank' : 'other_bank2'];
+        build();
+      }, DATA.nums[o[1]] || ''));
+    });
+    box.append(wrap);
+  });
+  const cur = S.vals[f.key];
+  if (cur && cur.method.startsWith('أخرى')) {
+    const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2';
+    box.append(el('div', {class:'sub'}, 'اكتب اسم البنك'));
+    const i = el('input', {type:'text', placeholder:'اسم البنك'});
+    i.style.background = col(f.g,'t'); i.style.borderColor = col(f.g,'b'); i.value = S.vals[ok] || '';
+    i.oninput = () => { S.vals[ok] = i.value; summary(); };
+    box.append(i);
+  }
+  return box;
+}
+
+function dateBlock(f) {
+  const box = el('div'); const wrap = el('div', {class:'chips'});
+  wrap.append(chip(f.g, 'اليوم', S.dateMode === 'today', () => { S.dateMode = 'today'; S.vals.date = today(); build(); }));
+  wrap.append(chip(f.g, 'تاريخ تاني', S.dateMode === 'other', () => { S.dateMode = 'other'; build(); }));
+  box.append(wrap);
+  if (S.dateMode === 'other') {
+    const i = el('input', {type:'date', style:'margin-top:8px'});
+    i.style.background = col(f.g,'t'); i.style.borderColor = col(f.g,'b'); i.value = S.vals.date || '';
+    i.onchange = () => { S.vals.date = i.value; summary(); };
+    box.append(i);
+  }
+  return box;
+}
+
+function treeBlock(f) {
+  const box = el('div');
+  const path = S.vals[f.key] || [];
+  const style = e => { e.style.background = col(f.g,'t'); e.style.borderColor = col(f.g,'b'); e.style.marginBottom = '6px'; return e; };
+  for (let i = 0; i < 4; i++) {
+    if (i && !path[i-1] && !S.typing[f.key+(i-1)]) break;
+    const list = i === 0 ? DATA.tree.l1 : (i === 1 ? DATA.tree.l2[path[0]] : DATA.tree.kids[path[i-1]]) || [];
+    if (!path[i-1] && i) break;
+    if (!list.length && i < 2) break;
+    const typing = S.typing[f.key+i] || (path[i] && !list.includes(path[i]));
+    const sel = style(el('select'));
+    sel.append(el('option', {value:''}, i < 2 ? '— اختار —' : '— تفصيل (لو موجود) —'));
+    list.forEach(x => sel.append(el('option', {value:x}, pretty(x))));
+    if (i >= 2) sel.append(el('option', {value:'__new'}, '✍️ اسم جديد'));
+    sel.value = typing ? '__new' : (path[i] || '');
+    sel.onchange = () => {
+      Object.keys(S.typing).filter(k => k.startsWith(f.key) && +k.slice(f.key.length) >= i).forEach(k => delete S.typing[k]);
+      const p = path.slice(0, i);
+      if (sel.value === '__new') S.typing[f.key+i] = true; else if (sel.value) p.push(sel.value);
+      S.vals[f.key] = p; build();
+    };
+    box.append(sel);
+    if (typing) {
+      const t = style(el('input', {type:'text', placeholder:'اكتب الاسم الجديد'}));
+      t.value = path[i] || '';
+      t.oninput = () => { const p = path.slice(0, i); if (t.value.trim()) p.push(t.value.trim()); S.vals[f.key] = p; summary(); };
+      box.append(t);
+      break;
+    }
+  }
+  return box;
+}
+
+function batchCard() {
+  const card = el('div', {class:'card'});
+  const toggle = el('button', {type:'button', class:'chip'+(S.batch?' sel':''), style:'width:100%;text-align:center'},
+    S.batch ? '✖️ رجوع لحركة واحدة' : '➕ إضافة كذا حركة');
+  toggle.style.background = S.batch ? col('amt','c') : col('amt','t');
+  toggle.style.borderColor = col('amt','b');
+  toggle.onclick = () => {
+    if (!S.batch && !S.rows.length) S.rows = [{a:S.vals.amount||'', c:S.vals.project||'', w:S.vals.voucher||''}, {a:'',c:'',w:''}];
+    else if (S.batch && filled().length) { const r = filled()[0]; S.vals.amount = r.a; if (r.w) S.vals.voucher = r.w; if (r.c) S.vals.project = r.c; }
+    S.batch = !S.batch; build();
+  };
+  card.append(toggle);
+  if (!S.batch) return card;
+  const cash = needVoucher();
+  S.rows.forEach((r, n) => {
+    const line = el('div', {style:'display:flex;gap:6px;margin-top:8px;align-items:center'});
+    const inp = (key, ph, mode) => {
+      const i = el('input', {type:'text', autocomplete:'off', placeholder:ph, inputmode:mode});
+      i.style.cssText = 'min-width:0;flex:1;background:'+col('amt','t')+';border-color:'+col('amt','b');
+      i.value = r[key]; i.oninput = () => { r[key] = i.value; summary(); };
+      return i;
+    };
+    const del = el('button', {type:'button', style:'border:0;background:none;font-size:18px;padding:4px'}, '🗑');
+    del.onclick = () => { S.rows.splice(n, 1); if (!S.rows.length) S.rows.push({a:'',c:'',w:''}); build(); };
+    line.append(inp('a','المبلغ','decimal'), inp('c','الكود','text'));
+    if (cash) line.append(inp('w','رقم الوصل','numeric'));
+    line.append(del);
+    card.append(line);
+  });
+  if (S.rows.length < MAX_ROWS) {
+    const add = el('button', {type:'button', class:'chip', style:'width:100%;text-align:center;margin-top:8px'}, '➕ سطر كمان');
+    add.style.background = col('amt','t'); add.style.borderColor = col('amt','b');
+    add.onclick = () => { S.rows.push({a:'',c:'',w:''}); build(); };
+    card.append(add);
+  }
+  return card;
+}
+
+function build() {
+  const root = document.getElementById('form'); root.innerHTML = '';
+  fields().forEach(f => {
+    const card = el('div', {class:'card'});
+    const lab = el('span', {class:'lab'}, f.label, f.req ? '' : el('small', {}, ' (اختياري)'));
+    lab.style.background = col(f.g,'c');
+    card.append(lab);
+    if (f.kind === 'text' || f.kind === 'num') card.append(textInput(f));
+    else if (f.kind === 'choice') card.append(choiceBlock(f));
+    else if (f.kind === 'acc') card.append(accBlock(f));
+    else if (f.kind === 'date') card.append(dateBlock(f));
+    else if (f.kind === 'tree') card.append(treeBlock(f));
+    root.append(card);
+  });
+  if (canBatch()) root.append(batchCard());
+  if (TYPE === 'cus' && S.vals.ctype === STL) {
+    root.append(el('div', {class:'warn'}, 'تسوية العهدة بتتم بخطوات في الشات. اضغط إرسال وبعدها كمّل من الزرار اللي هيظهرلك.'));
+  }
+  summary();
+}
+
+// ---------- الملخص والتحقق ----------
+function valueText(f) {
+  const v = S.vals[f.key];
+  if (v === undefined || v === null || v === '') return '';
+  if (f.kind === 'acc') {
+    const o = DATA.opts.find(o => o[0] === v.kind && o[1] === v.method);
+    const other = S.vals[f.key === 'acc' ? 'other_bank' : 'other_bank2'];
+    return (o ? o[2].replace(/^[^\s]+\s/, '') : v.method) + (other ? ' (' + other + ')' : '');
+  }
+  if (f.kind === 'tree') return v.map(pretty).join(' > ');
+  if (f.kind === 'num') { const n = parseFloat(fixDigits(v)); return isNaN(n) ? '' : n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+  return pretty(String(v).trim());
+}
+function problems() {
+  const out = [];
+  fields().forEach(f => {
+    if (f.kind === 'num') {
+      const n = parseFloat(fixDigits(S.vals[f.key] || ''));
+      if (!(n > 0)) out.push(f.label);
+    } else if (f.kind === 'tree') {
+      const p = S.vals[f.key] || [];
+      if (!(p.length > 1 || (p.length === 1 && !(DATA.tree.l2[p[0]]||[]).length))) out.push(f.label);
+    } else if (f.req) {
+      const v = S.vals[f.key];
+      if (v === undefined || v === null || String(typeof v === 'object' ? v.method : v).trim() === '') out.push(f.label);
+      else if (f.kind === 'acc' && v.method.startsWith('أخرى') && !(S.vals[f.key==='acc'?'other_bank':'other_bank2']||'').trim()) out.push('اسم البنك');
+    }
+  });
+  if (batchOn()) {
+    const rows = filled(), seen = new Set();
+    if (!rows.length) out.push('الحركات');
+    rows.forEach((r, i) => {
+      const n = 'سطر ' + (i+1);
+      if (!(num(r.a) > 0)) out.push(n + ': المبلغ');
+      if (TYPE === 'sale' && !r.c.trim()) out.push(n + ': الكود');
+      if (needVoucher()) {
+        const w = fixDigits(r.w).trim();
+        if (!w) out.push(n + ': رقم الوصل'); else if (seen.has(w)) out.push(n + ': رقم الوصل متكرر');
+        seen.add(w);
+      }
+    });
+  }
+  return out;
+}
+function summary() {
+  const box = document.getElementById('sum'); box.innerHTML = '';
+  box.append(el('h2', {}, '🧾 ملخص العملية'));
+  if (WHO && TYPE === 'pay') box.append(el('div', {class:'row'}, el('span',{class:'k'},'البياع'), el('span',{class:'v'}, WHO)));
+  fields().forEach(f => {
+    const t = valueText(f);
+    box.append(el('div', {class:'row'}, el('span',{class:'k'}, f.label),
+      t ? el('span',{class:'v'}, t) : el('span',{class:'v miss'}, f.req ? 'ناقص' : '—')));
+  });
+  if (batchOn()) {
+    const rows = filled();
+    box.append(el('div', {class:'row'}, el('span',{class:'k'},'عدد الحركات'), el('span',{class:'v'}, String(rows.length))));
+    box.append(el('div', {class:'row'}, el('span',{class:'k'},'الإجمالي'),
+      el('span',{class:'v'}, rows.reduce((t,r) => t + num(r.a), 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}))));
+  }
+  const p = problems();
+  const b = document.getElementById('send');
+  b.textContent = p.length ? 'لسه ناقص: ' + p.length + ' حقل' : 'إرسال ✅';
+  b.disabled = false;
+  b.style.background = p.length ? '#B8C0C8' : '#6FA88A';
+  if (tg && tg.MainButton) { tg.MainButton.hide(); }
+}
+
+function submit() {
+  const p = problems();
+  if (p.length) { const m = 'لسه ناقص: ' + p.join('، '); if (tg && tg.showAlert) tg.showAlert(m); else alert(m); return; }
+  const vals = {};
+  fields().forEach(f => {
+    let v = S.vals[f.key];
+    if (v === undefined || v === null || v === '') return;
+    if (f.kind === 'num') v = parseFloat(fixDigits(v));
+    else if (typeof v === 'string') v = v.trim();
+    vals[f.key] = v;
+    if (f.kind === 'acc') { const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2'; if (S.vals[ok]) vals[ok] = S.vals[ok].trim(); }
+  });
+  const payload = {type:TYPE, vals};
+  if (batchOn()) payload.batch = filled().map(r => [String(num(r.a)), r.c.trim(), fixDigits(r.w).trim()].slice(0, needVoucher() ? 3 : 2));
+  const data = JSON.stringify(payload);
+  if (tg && tg.sendData) tg.sendData(data); else { console.log(data); alert('(تجربة خارج تليجرام)\n' + data); }
+}
+
+document.getElementById('send').onclick = submit;
+document.getElementById('title').textContent = '📝 ' + (DATA.titles[TYPE] || 'فورم');
+document.getElementById('who').textContent = TYPE === 'pay' && WHO ? 'البياع: ' + WHO : '';
+if (TYPE === 'inc' && !(DATA.inc.l1 || []).length) {
+  document.getElementById('warn').append(el('div', {class:'warn'}, 'تاب Income_Accounts في الشيت فاضي، فمفيش أنواع إيراد تظهر. املاه وبعدين اعمل /buildform تاني.'));
+}
+build();
+</script>
+</body>
+</html>
