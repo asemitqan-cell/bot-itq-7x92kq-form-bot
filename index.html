@@ -127,6 +127,8 @@ const MAX_ROWS = 30;
 const shipAsked = v => (DATA.shipSuppliers||[]).includes(v.supplier) && v.stype === 'قيمة المشتريات';
 const withShip = v => TYPE === 'sup' && shipAsked(v) && v.ship === DATA.shipOpts[1];
 
+const rowShip = () => TYPE === 'sup' && shipAsked(S.vals);   // في كذا حركة: النقل لكل سطر
+
 const S = { vals:{}, dateMode:'today', batch:false, rows:[], typing:{} };
 const nkey = s => String(s||'').replace(/[\s_.]+/g,'');
 function cashTree() {
@@ -136,7 +138,7 @@ const canBatch = () => BATCH.includes(TYPE) && !qs.get('nb') && !(TYPE === 'cus'
 const batchOn = () => S.batch && canBatch();
 const needVoucher = () => ['acc','acc2'].some(k => isCash(S.vals[k])) || (TYPE === 'gen' && cashTree());
 const num = s => { const n = parseFloat(fixDigits(s || '')); return isNaN(n) ? 0 : n; };
-const filled = () => S.rows.filter(r => r.a || r.c || r.w || r.n);
+const filled = () => S.rows.filter(r => r.a || r.c || r.w || (r.s && r.n));
 Object.assign(S.vals, PRE);
 if (!S.vals.date) S.vals.date = today();
 S.dateMode = S.vals.date === today() ? 'today' : 'other';
@@ -144,7 +146,7 @@ if (TYPE === 'cash') S.vals.voucher = S.vals.voucher || '';
 
 function fields() {
   const f = (FORMS[TYPE] || FORMS.pay)();
-  const perRow = batchOn() ? ['amount','voucher','freight'].concat(TYPE === 'sale' || withShip(S.vals) ? ['project'] : []) : [];
+  const perRow = batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
   return f.filter(x => (!x.show || x.show(S.vals)) && !perRow.includes(x.key)).map(x => {
     if (x.key === 'party') return {...x, label: S.vals.kind === 'صرف' ? 'اسم المستلم' : (S.vals.kind === 'إيراد' ? 'اسم اللي دفع' : 'اسم اللي دفع / المستلم')};
     return x;
@@ -317,8 +319,8 @@ function batchCard() {
   toggle.style.background = S.batch ? col('amt','c') : col('amt','t');
   toggle.style.borderColor = col('amt','b');
   toggle.onclick = () => {
-    if (!S.batch && !S.rows.length) S.rows = [{a:S.vals.amount||'', c:S.vals.project||'', w:S.vals.voucher||'', n:S.vals.freight||''}, {a:'',c:'',w:'',n:''}];
-    else if (S.batch && filled().length) { const r = filled()[0]; S.vals.amount = r.a; if (r.w) S.vals.voucher = r.w; if (r.c) S.vals.project = r.c; if (r.n) S.vals.freight = r.n; }
+    if (!S.batch && !S.rows.length) S.rows = [{a:S.vals.amount||'', c:S.vals.project||'', w:S.vals.voucher||'', n:S.vals.freight||'', s:withShip(S.vals)}, {a:'',c:'',w:'',n:''}];
+    else if (S.batch && filled().length) { const r = filled()[0]; S.vals.amount = r.a; if (r.w) S.vals.voucher = r.w; if (r.c) S.vals.project = r.c; if (rowShip()) { S.vals.ship = DATA.shipOpts[r.s ? 1 : 0]; S.vals.freight = r.n || ''; } }
     S.batch = !S.batch; build();
   };
   card.append(toggle);
@@ -334,12 +336,22 @@ function batchCard() {
     };
     const del = el('button', {type:'button', style:'border:0;background:none;font-size:18px;padding:4px'}, '🗑');
     del.onclick = () => { S.rows.splice(n, 1); if (!S.rows.length) S.rows.push({a:'',c:'',w:'',n:''}); build(); };
-    line.append(inp('a', withShip(S.vals) ? 'التكلفة' : 'المبلغ','decimal'));
-    if (withShip(S.vals)) line.append(inp('n','النقل','decimal'));
-    line.append(inp('c','الكود','text'));
+    line.append(inp('a', r.s && rowShip() ? 'التكلفة' : 'المبلغ','decimal'), inp('c','الكود','text'));
+    if (rowShip()) {
+      const t = el('button', {type:'button', class:'chip'+(r.s?' sel':''), style:'flex:0 0 auto;min-width:0;padding:11px 8px;font-size:13px'},
+        r.s ? '🚚 بنقل' : 'بدون نقل');
+      t.style.background = col('typ', r.s ? 'c' : 't'); t.style.borderColor = col('typ', r.s ? 'c' : 'b');
+      t.onclick = () => { r.s = !r.s; build(); };
+      line.append(t);
+    }
     if (cash) line.append(inp('w','رقم الوصل','numeric'));
     line.append(del);
     card.append(line);
+    if (rowShip() && r.s) {
+      const extra = el('div', {style:'display:flex;margin-top:6px'});
+      extra.append(inp('n','مبلغ النقل','decimal'));
+      card.append(extra);
+    }
   });
   if (S.rows.length < MAX_ROWS) {
     const add = el('button', {type:'button', class:'chip', style:'width:100%;text-align:center;margin-top:8px'}, '➕ سطر كمان');
@@ -405,7 +417,7 @@ function problems() {
     rows.forEach((r, i) => {
       const n = 'سطر ' + (i+1);
       if (!(num(r.a) > 0)) out.push(n + ': المبلغ');
-      if (withShip(S.vals) && !(num(r.n) > 0)) out.push(n + ': النقل');
+      if (rowShip() && r.s && !(num(r.n) > 0)) out.push(n + ': النقل');
       if (TYPE === 'sale' && !r.c.trim()) out.push(n + ': الكود');
       if (needVoucher()) {
         const w = fixDigits(r.w).trim();
@@ -429,7 +441,7 @@ function summary() {
     const rows = filled();
     box.append(el('div', {class:'row'}, el('span',{class:'k'},'عدد الحركات'), el('span',{class:'v'}, String(rows.length))));
     box.append(el('div', {class:'row'}, el('span',{class:'k'},'الإجمالي'),
-      el('span',{class:'v'}, rows.reduce((t,r) => t + num(r.a) + (withShip(S.vals) ? num(r.n) : 0), 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}))));
+      el('span',{class:'v'}, rows.reduce((t,r) => t + num(r.a) + (rowShip() && r.s ? num(r.n) : 0), 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}))));
   }
   const p = problems();
   const b = document.getElementById('send');
@@ -452,8 +464,8 @@ function submit() {
     if (f.kind === 'acc') { const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2'; if (S.vals[ok]) vals[ok] = S.vals[ok].trim(); }
   });
   const payload = {type:TYPE, vals};
-  if (batchOn()) payload.batch = filled().map(r => withShip(S.vals)
-    ? [String(num(r.a)), r.c.trim(), String(num(r.n))]
+  if (batchOn()) payload.batch = filled().map(r => rowShip()
+    ? [String(num(r.a)), r.c.trim(), r.s ? String(num(r.n)) : '']
     : [String(num(r.a)), r.c.trim(), fixDigits(r.w).trim()].slice(0, needVoucher() ? 3 : 2));
   const data = JSON.stringify(payload);
   if (tg && tg.sendData) tg.sendData(data); else { console.log(data); alert('(تجربة خارج تليجرام)\n' + data); }
