@@ -146,7 +146,7 @@ if (TYPE === 'cash') S.vals.voucher = S.vals.voucher || '';
 
 function fields() {
   const f = (FORMS[TYPE] || FORMS.pay)();
-  const perRow = batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
+  const perRow = saleBulk() ? ['seller','client','project','amount'] : batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
   return f.filter(x => (!x.show || x.show(S.vals)) && !perRow.includes(x.key)).map(x => {
     if (x.key === 'party') return {...x, label: S.vals.kind === 'صرف' ? 'اسم المستلم' : (S.vals.kind === 'إيراد' ? 'اسم اللي دفع' : 'اسم اللي دفع / المستلم')};
     return x;
@@ -325,6 +325,7 @@ function batchCard() {
   };
   card.append(toggle);
   if (!S.batch) return card;
+  if (TYPE === 'sale') return saleCard(card);
   const cash = needVoucher();
   S.rows.forEach((r, n) => {
     const line = el('div', {style:'display:flex;gap:6px;margin-top:8px;align-items:center'});
@@ -359,6 +360,72 @@ function batchCard() {
     add.onclick = () => { S.rows.push({a:'',c:'',w:'',n:''}); build(); };
     card.append(add);
   }
+  return card;
+}
+
+// ---------- عروض الأسعار: لصق أعمدة ----------
+const akey = s => nkey(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const saleBulk = () => TYPE === 'sale' && batchOn();
+const SCOLS = [['project','أرقام المشاريع'], ['client','أسماء العملاء'], ['seller','البياعين'], ['amount','المبالغ'],
+               ['date','التواريخ (فاضي = التاريخ اللي فوق)'], ['bayan','البيان (اختياري)']];
+S.cols = {};
+const colLines = k => {
+  const a = String(S.cols[k] || '').replace(/\r/g,'').split('\n').map(x => x.trim());
+  while (a.length && !a[a.length-1]) a.pop();
+  return a;
+};
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function isoDate(s) {
+  s = fixDigits(s).trim();
+  let y, m, d, x;
+  if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = x;
+  else if ((x = s.match(/^(\d{1,2})[\/\- ]([A-Za-z]{3})[A-Za-z]*(?:[\/\- ](\d{2,4}))?$/))) { d = x[1]; m = MONTHS.indexOf(x[2].toLowerCase()) + 1; y = x[3]; }
+  else if ((x = s.match(/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?$/))) [, d, m, y] = x;
+  else return '';
+  y = +(y || new Date().getFullYear()); if (y < 100) y += 2000;
+  const t = new Date(y, m-1, +d);
+  if (!(m >= 1) || t.getMonth() !== m-1 || t.getDate() !== +d) return '';
+  return y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+}
+function saleData() {
+  const C_ = {}; SCOLS.forEach(([k]) => C_[k] = colLines(k));
+  const count = Math.max(0, ...Object.values(C_).map(a => a.length));
+  const out = [], errs = [];
+  if (!count) return {rows:[], errs:['الحركات']};
+  if (count > MAX_ROWS) errs.push('أقصى حاجة ' + MAX_ROWS + ' سطر');
+  SCOLS.forEach(([k,label]) => {
+    const len = C_[k].length, opt = k === 'date' || k === 'bayan';
+    if (len !== count && len !== 1 && !(opt && len === 0)) out.push(label.split(' (')[0] + ': ' + len + ' من ' + count);
+  });
+  errs.push(...out);
+  const at = (k,i) => C_[k].length === 1 ? C_[k][0] : (C_[k][i] || '');
+  const sellers = DATA.sellers || [];
+  const rows = [];
+  for (let i = 0; i < count; i++) {
+    const n = 'سطر ' + (i+1);
+    const amount = num(at('amount',i)), seller = sellers.find(s => akey(s) === akey(at('seller',i)));
+    const rawDate = at('date',i), date = rawDate ? isoDate(rawDate) : S.vals.date;
+    if (!at('project',i)) errs.push(n + ': المشروع');
+    if (!at('client',i)) errs.push(n + ': العميل');
+    if (!seller) errs.push(n + ': البياع' + (at('seller',i) ? ' "' + at('seller',i) + '" مش في القايمة' : ''));
+    if (!(amount > 0)) errs.push(n + ': المبلغ');
+    if (!date) errs.push(n + ': التاريخ');
+    rows.push([String(amount), at('project',i), seller || at('seller',i), at('client',i), date, at('bayan',i)]);
+  }
+  return {rows, errs};
+}
+function saleCard(card) {
+  card.append(el('div', {class:'note', style:'margin:10px 0'},
+    'انسخ العمود من الإكسيل والصقه: كل حركة في سطر، بنفس الترتيب. لو القيمة ثابتة للكل اكتبها سطر واحد.'));
+  SCOLS.forEach(([k,label]) => {
+    card.append(el('div', {class:'sub'}, label));
+    const t = el('textarea', {rows:'4', wrap:'off'});
+    t.style.cssText = 'width:100%;font:inherit;padding:10px;border-radius:10px;border:2px solid '+col('amt','b')+';background:'+col('amt','t');
+    t.value = S.cols[k] || '';
+    t.oninput = () => { S.cols[k] = t.value; summary(); };
+    card.append(t);
+    if (k === 'seller') card.append(el('div', {class:'note', style:'margin:4px 0'}, 'الأسماء: ' + (DATA.sellers || []).join('، ')));
+  });
   return card;
 }
 
@@ -411,7 +478,8 @@ function problems() {
       else if (f.kind === 'acc' && v.method.startsWith('أخرى') && !(S.vals[f.key==='acc'?'other_bank':'other_bank2']||'').trim()) out.push('اسم البنك');
     }
   });
-  if (batchOn()) {
+  if (saleBulk()) out.push(...saleData().errs);
+  else if (batchOn()) {
     const rows = filled(), seen = new Set();
     if (!rows.length) out.push('الحركات');
     rows.forEach((r, i) => {
@@ -437,7 +505,14 @@ function summary() {
     box.append(el('div', {class:'row'}, el('span',{class:'k'}, f.label),
       t ? el('span',{class:'v'}, t) : el('span',{class:'v miss'}, f.req ? 'ناقص' : '—')));
   });
-  if (batchOn()) {
+  if (saleBulk()) {
+    const d = saleData();
+    d.rows.forEach((r, i) => box.append(el('div', {class:'row'},
+      el('span',{class:'k'}, (i+1) + ') ' + r[1] + ' | ' + r[3] + ' | ' + r[2] + ' | ' + r[4]),
+      el('span',{class:'v'}, Number(r[0]).toLocaleString('en-US')))));
+    box.append(el('div', {class:'row'}, el('span',{class:'k'}, 'العدد: ' + d.rows.length + ' | الإجمالي'),
+      el('span',{class:'v'}, d.rows.reduce((t,r) => t + Number(r[0]), 0).toLocaleString('en-US'))));
+  } else if (batchOn()) {
     const rows = filled();
     box.append(el('div', {class:'row'}, el('span',{class:'k'},'عدد الحركات'), el('span',{class:'v'}, String(rows.length))));
     box.append(el('div', {class:'row'}, el('span',{class:'k'},'الإجمالي'),
@@ -464,10 +539,15 @@ function submit() {
     if (f.kind === 'acc') { const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2'; if (S.vals[ok]) vals[ok] = S.vals[ok].trim(); }
   });
   const payload = {type:TYPE, vals};
-  if (batchOn()) payload.batch = filled().map(r => rowShip()
+  if (saleBulk()) payload.srows = saleData().rows;
+  else if (batchOn()) payload.batch = filled().map(r => rowShip()
     ? [String(num(r.a)), r.c.trim(), r.s ? String(num(r.n)) : '']
     : [String(num(r.a)), r.c.trim(), fixDigits(r.w).trim()].slice(0, needVoucher() ? 3 : 2));
   const data = JSON.stringify(payload);
+  if (new TextEncoder().encode(data).length > 4096) {      // حد تليجرام للرسالة
+    const m = 'البيانات أكبر من اللي تليجرام بيقبله مرة واحدة. قسّمها على دفعتين.';
+    if (tg && tg.showAlert) tg.showAlert(m); else alert(m); return;
+  }
   if (tg && tg.sendData) tg.sendData(data); else { console.log(data); alert('(تجربة خارج تليجرام)\n' + data); }
 }
 

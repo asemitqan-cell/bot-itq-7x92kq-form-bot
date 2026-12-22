@@ -28,7 +28,7 @@ function options(a,i){
  return T.kids[a[i-1]]||[];
 }
 function row(tb,name,cell){const r=el('tr');const td=el('td');td.append(cell);r.append(el('th',{textContent:name}),td);tb.append(r);}
-function input(obj,key,mode){const i=el('input',{value:obj[key]});if(mode)i.inputMode=mode;i.oninput=()=>{obj[key]=i.value;total();};return i;}
+function input(obj,key,mode){const i=el('input',{value:obj[key]||''});if(mode)i.inputMode=mode;i.oninput=()=>{obj[key]=i.value;total();};return i;}
 function account(line,i){
  const a=line.a, list=options(a,i);
  if(line.free===i||(!list.length&&(i>=2))){const x=input(a,i);x.placeholder='اكتب';return x;}
@@ -42,12 +42,13 @@ function account(line,i){
 function draw(){
  const app=document.getElementById('app');app.innerHTML='';
  const head=el('table');head.append(el('caption',{textContent:'بيانات القيد'}));
- [['date','التاريخ'],['no','رقم القيد / الوصل'],['bayan','البيان'],['cc1','مركز تكلفة1'],['cc2','مركز تكلفة2'],['client','العميل'],['project','المشروع']]
+ [['date','التاريخ'],['no','رقم القيد / الوصل'],['bayan','البيان']]
   .forEach(([k,n])=>{const i=input(D,k);if(k=='date')i.type='date';row(head,n,i);});
  app.append(head);
  D.lines.forEach((line,n)=>{
   const t=el('table');t.append(el('caption',{textContent:'سطر '+(n+1)}));
   ['المستوى1','المستوى2','المستوى3','المستوى4'].forEach((name,i)=>row(t,name,account(line,i)));
+  [['age','عمر الدين'],['cc1','مركز تكلفة1'],['cc2','مركز تكلفة2'],['client','العميل'],['project','المشروع']].forEach(([k,name])=>row(t,name,input(line,k)));
   row(t,'مدين',input(line,'dr','decimal'));row(t,'دائن',input(line,'cr','decimal'));
   app.append(t);
   if(D.lines.length>2){const b=el('button',{textContent:'🗑 مسح سطر '+(n+1)});b.onclick=()=>{D.lines.splice(n,1);draw();};app.append(b);}
