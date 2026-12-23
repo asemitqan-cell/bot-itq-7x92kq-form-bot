@@ -405,6 +405,27 @@ function multiCard(card) {
 const fields0 = () => (FORMS[TYPE] || FORMS.pay)();
 const rowOther = r => r.acc && DATA.opts[r.acc] && DATA.opts[r.acc][1].startsWith('أخرى');
 
+// ---------- تسوية العهدة: لصق أعمدة ----------
+const STL_COLS = [['texts','البيان'], ['amounts','المبالغ'], ['dates','التواريخ (فاضي = النهارده)'], ['debits','المدين (فاضي = الأساسي، اسم واحد = للكل)']];
+S.stl = {};
+const stlOn = () => TYPE === 'cus' && S.vals.ctype === STL;
+const stlPaste = () => stlOn() && (S.stl.who === 'r' || S.stl.who === 'h');
+const stlLines = k => (S.stl[k]||'').trim() ? (S.stl[k]||'').replace(/\r/g,'').trimEnd().split('\n') : [];
+function stlCard() {
+  const card = el('div', {class:'card'});
+  [['r','محمد رافت'], ['h','محمد حسن'], ['x','تسوية تانية (خطوات في الشات)']].forEach(([k,label]) => {
+    const b = el('button', {type:'button', class:'chip'+(S.stl.who===k?' sel':''), style:'width:100%;margin-top:6px'}, (S.stl.who===k?'● ':'○ ')+label);
+    b.onclick = () => { S.stl.who = k; build(); };
+    card.append(b);
+  });
+  if (stlPaste()) STL_COLS.forEach(([k,label]) => {
+    const t = el('textarea', {rows:'5', placeholder:label, style:'width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:10px;font:inherit'});
+    t.value = S.stl[k] || ''; t.oninput = () => { S.stl[k] = t.value; summary(); };
+    card.append(el('div', {class:'sub'}, label), t);
+  });
+  return card;
+}
+
 // ---------- عروض الأسعار: لصق أعمدة ----------
 const akey = s => nkey(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 const saleBulk = () => TYPE === 'sale' && batchOn();
@@ -487,7 +508,7 @@ function build() {
   });
   if (canBatch()) root.append(batchCard());
   if (TYPE === 'cus' && S.vals.ctype === STL) {
-    root.append(el('div', {class:'warn'}, 'تسوية العهدة بتتم بخطوات في الشات. اضغط إرسال وبعدها كمّل من الزرار اللي هيظهرلك.'));
+    root.append(stlCard());
   }
   summary();
 }
@@ -520,6 +541,12 @@ function problems() {
       else if (f.kind === 'acc' && v.method.startsWith('أخرى') && !(S.vals[f.key==='acc'?'other_bank':'other_bank2']||'').trim()) out.push('اسم البنك');
     }
   });
+  if (stlOn() && !S.stl.who) out.push('تسوية مين');
+  if (stlPaste()) {
+    const n = stlLines('texts').length, a = stlLines('amounts');
+    if (!n) out.push('البيان');
+    if (a.length !== n || !a.every(x => num(x) > 0)) out.push('المبالغ (' + a.length + ' من ' + n + ')');
+  }
   if (multiOn()) {
     const seen = new Set();
     if (!mRows().length) out.push('الحركات');
@@ -576,6 +603,8 @@ function summary() {
     box.append(el('div', {class:'row'}, el('span',{class:'k'},'الإجمالي'),
       el('span',{class:'v'}, rows.reduce((t,r) => t + num(r.a) + (rowShip() && r.s ? num(r.n) : 0), 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}))));
   }
+  if (stlPaste()) box.append(el('div', {class:'row'}, el('span',{class:'k'}, 'العدد: ' + stlLines('texts').length + ' | الإجمالي'),
+    el('span',{class:'v'}, stlLines('amounts').reduce((t,x) => t + num(x), 0).toLocaleString('en-US'))));
   const p = problems();
   const b = document.getElementById('send');
   b.textContent = p.length ? 'لسه ناقص: ' + p.length + ' حقل' : 'إرسال ✅';
@@ -596,7 +625,7 @@ function submit() {
     vals[f.key] = v;
     if (f.kind === 'acc') { const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2'; if (S.vals[ok]) vals[ok] = S.vals[ok].trim(); }
   });
-  const payload = {type:TYPE, vals};
+  const payload = stlPaste() ? {type:'stl', ...S.stl} : {type:TYPE, vals};
   if (multiOn()) payload.prows = mRows().map(r => {
     const o = Object.fromEntries(ROWF[TYPE].map(k => [k, (r[k]||'').trim()]));
     o.amount = String(num(r.amount));
