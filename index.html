@@ -121,7 +121,11 @@ const FORMS = {
               T('cc1','مركز تكلفة1','msc',false), T('cc2','مركز تكلفة2','msc',false), T('client','اسم العميل','who',false),
               T('project','رقم المشروع','msc',false), T('age','عمر الدين','msc',false)]
 };
-const BATCH = ['sup','exp','inc','cus','adv','sale','xfer','buy','gen'];
+const BATCH = ['sup','exp','inc','cus','adv','sale','xfer','buy','gen','pay','opay','cash'];
+// التحصيلات والخزنة: الحقول اللي بتتكتب لكل سطر
+const ROWF = { pay:['client','amount','ptype','project','acc','date'], opay:['client','amount','ptype','project','acc','date'], cash:['tsub','bayan','amount','party','voucher','date'] };
+const multiOn = () => !!ROWF[TYPE] && batchOn();
+const mRows = () => (S.multi || []).filter(r => ['client','bayan','amount','party','voucher','project'].some(k => (r[k]||'').trim()));
 const MAX_ROWS = 30;
 
 const shipAsked = v => (DATA.shipSuppliers||[]).includes(v.supplier) && v.stype === 'قيمة المشتريات';
@@ -146,7 +150,7 @@ if (TYPE === 'cash') S.vals.voucher = S.vals.voucher || '';
 
 function fields() {
   const f = (FORMS[TYPE] || FORMS.pay)();
-  const perRow = saleBulk() ? ['seller','client','project','amount'] : batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
+  const perRow = multiOn() ? ROWF[TYPE] : saleBulk() ? ['seller','client','project','amount'] : batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
   return f.filter(x => (!x.show || x.show(S.vals)) && !perRow.includes(x.key)).map(x => {
     if (x.key === 'party') return {...x, label: S.vals.kind === 'صرف' ? 'اسم المستلم' : (S.vals.kind === 'إيراد' ? 'اسم اللي دفع' : 'اسم اللي دفع / المستلم')};
     return x;
@@ -319,6 +323,10 @@ function batchCard() {
   toggle.style.background = S.batch ? col('amt','c') : col('amt','t');
   toggle.style.borderColor = col('amt','b');
   toggle.onclick = () => {
+    if (ROWF[TYPE]) {
+      if (!S.batch && !S.multi) S.multi = [Object.fromEntries(ROWF[TYPE].map(k => [k, String(S.vals[k]||'')])), {ptype:S.vals.ptype||''}];
+      S.batch = !S.batch; build(); return;
+    }
     if (!S.batch && !S.rows.length) S.rows = [{a:S.vals.amount||'', c:S.vals.project||'', w:S.vals.voucher||'', n:S.vals.freight||'', s:withShip(S.vals)}, {a:'',c:'',w:'',n:''}];
     else if (S.batch && filled().length) { const r = filled()[0]; S.vals.amount = r.a; if (r.w) S.vals.voucher = r.w; if (r.c) S.vals.project = r.c; if (rowShip()) { S.vals.ship = DATA.shipOpts[r.s ? 1 : 0]; S.vals.freight = r.n || ''; } }
     S.batch = !S.batch; build();
@@ -326,6 +334,7 @@ function batchCard() {
   card.append(toggle);
   if (!S.batch) return card;
   if (TYPE === 'sale') return saleCard(card);
+  if (ROWF[TYPE]) return multiCard(card);
   const cash = needVoucher();
   S.rows.forEach((r, n) => {
     const line = el('div', {style:'display:flex;gap:6px;margin-top:8px;align-items:center'});
@@ -362,6 +371,39 @@ function batchCard() {
   }
   return card;
 }
+
+function multiCard(card) {
+  const names = {client:'اسم العميل', amount:'المبلغ', ptype:'نوع الدفعة', project:'رقم المشروع (اختياري)', voucher:'رقم الوصل', bayan:'البيان', party:'اللي دفع / المستلم', acc:'حساب الدفع', tsub:'الخزنة', other_bank:'اسم البنك'};
+  const accs = DATA.opts.map((o, i) => [String(i), o[2], o[0]]).filter(o => o[2] !== 'cash');
+  S.multi.forEach((r, n) => {
+    if (!r.date) r.date = S.vals.date;
+    const box = el('div', {style:'display:flex;flex-direction:column;gap:6px;margin-top:12px'});
+    const del = el('button', {type:'button', style:'border:0;background:none;align-self:flex-end'}, '🗑 سطر ' + (n+1));
+    del.onclick = () => { S.multi.splice(n, 1); if (!S.multi.length) S.multi.push({}); build(); };
+    box.append(del);
+    const keys = ROWF[TYPE].filter(k => k !== 'tsub' || fields0().some(f => f.key === 'tsub'));
+    if (rowOther(r)) keys.push('other_bank');
+    keys.forEach(k => {
+      const opts = k === 'ptype' ? DATA.types.map(t => [t, t]) : k === 'acc' ? accs : k === 'tsub' ? ['الخزنة الرئيسية','الخزنة الفرعية'].map(t => [t, t]) : null;
+      const i = opts
+        ? el('select', {}, ...[['', names[k]]].concat(opts).map(o => el('option', {value:o[0]}, o[1])))
+        : el('input', {type: k === 'date' ? 'date' : 'text', autocomplete:'off', placeholder:names[k]||'', inputmode: k === 'amount' ? 'decimal' : 'text'});
+      i.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;background:'+col('amt','t')+';border:1px solid '+col('amt','b');
+      i.value = r[k] || ''; i.oninput = () => { r[k] = i.value; summary(); };
+      i.onchange = () => { r[k] = i.value; if (k === 'acc') build(); else summary(); };
+      box.append(i);
+    });
+    card.append(box);
+  });
+  if (S.multi.length < MAX_ROWS) {
+    const add = el('button', {type:'button', class:'chip', style:'width:100%;text-align:center;margin-top:8px'}, '➕ سطر كمان');
+    add.onclick = () => { S.multi.push({ptype:(S.multi[S.multi.length-1]||{}).ptype||''}); build(); };
+    card.append(add);
+  }
+  return card;
+}
+const fields0 = () => (FORMS[TYPE] || FORMS.pay)();
+const rowOther = r => r.acc && DATA.opts[r.acc] && DATA.opts[r.acc][1].startsWith('أخرى');
 
 // ---------- عروض الأسعار: لصق أعمدة ----------
 const akey = s => nkey(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
@@ -478,7 +520,20 @@ function problems() {
       else if (f.kind === 'acc' && v.method.startsWith('أخرى') && !(S.vals[f.key==='acc'?'other_bank':'other_bank2']||'').trim()) out.push('اسم البنك');
     }
   });
-  if (saleBulk()) out.push(...saleData().errs);
+  if (multiOn()) {
+    const seen = new Set();
+    if (!mRows().length) out.push('الحركات');
+    mRows().forEach((r, i) => {
+      ROWF[TYPE].forEach(k => {
+        if (k === 'project' || (k === 'tsub' && !fields0().some(f => f.key === 'tsub'))) return;
+        const v = (r[k]||'').trim();
+        if (k === 'amount' ? !(num(v) > 0) : !v) out.push('سطر ' + (i+1) + ': ' + ({client:'العميل', amount:'المبلغ', ptype:'نوع الدفعة', voucher:'رقم الوصل', bayan:'البيان', party:'الاسم', acc:'حساب الدفع', date:'التاريخ', tsub:'الخزنة'})[k]);
+        if (k === 'acc' && rowOther(r) && !(r.other_bank||'').trim()) out.push('سطر ' + (i+1) + ': اسم البنك');
+        if (k === 'voucher' && v) { if (seen.has(fixDigits(v))) out.push('سطر ' + (i+1) + ': رقم الوصل متكرر'); seen.add(fixDigits(v)); }
+      });
+    });
+  }
+  else if (saleBulk()) out.push(...saleData().errs);
   else if (batchOn()) {
     const rows = filled(), seen = new Set();
     if (!rows.length) out.push('الحركات');
@@ -505,7 +560,10 @@ function summary() {
     box.append(el('div', {class:'row'}, el('span',{class:'k'}, f.label),
       t ? el('span',{class:'v'}, t) : el('span',{class:'v miss'}, f.req ? 'ناقص' : '—')));
   });
-  if (saleBulk()) {
+  if (multiOn()) {
+    box.append(el('div', {class:'row'}, el('span',{class:'k'}, 'العدد: ' + mRows().length + ' | الإجمالي'),
+      el('span',{class:'v'}, mRows().reduce((t,r) => t + num(r.amount), 0).toLocaleString('en-US'))));
+  } else if (saleBulk()) {
     const d = saleData();
     d.rows.forEach((r, i) => box.append(el('div', {class:'row'},
       el('span',{class:'k'}, (i+1) + ') ' + r[1] + ' | ' + r[3] + ' | ' + r[2] + ' | ' + r[4]),
@@ -539,7 +597,14 @@ function submit() {
     if (f.kind === 'acc') { const ok = f.key === 'acc' ? 'other_bank' : 'other_bank2'; if (S.vals[ok]) vals[ok] = S.vals[ok].trim(); }
   });
   const payload = {type:TYPE, vals};
-  if (saleBulk()) payload.srows = saleData().rows;
+  if (multiOn()) payload.prows = mRows().map(r => {
+    const o = Object.fromEntries(ROWF[TYPE].map(k => [k, (r[k]||'').trim()]));
+    o.amount = String(num(r.amount));
+    if (o.voucher) o.voucher = fixDigits(o.voucher);
+    if (o.acc) { const a = DATA.opts[o.acc]; o.acc = {kind:a[0], method:a[1]}; if (rowOther(r)) o.other_bank = r.other_bank.trim(); }
+    return o;
+  });
+  else if (saleBulk()) payload.srows = saleData().rows;
   else if (batchOn()) payload.batch = filled().map(r => rowShip()
     ? [String(num(r.a)), r.c.trim(), r.s ? String(num(r.n)) : '']
     : [String(num(r.a)), r.c.trim(), fixDigits(r.w).trim()].slice(0, needVoucher() ? 3 : 2));
