@@ -109,7 +109,7 @@ const FORMS = {
               ...[C('emp','الموظف','who',()=>DATA.emps), N('amount'), ACC('acc','الحساب'), VCH('acc'), DT()]
                 .map(x => ({...x, show: v => v.ctype !== STL && (!x.show || x.show(v))}))],
   adv: () => [C('atype','النوع','typ',()=>DATA.atypes), C('emp','الموظف','who',()=>DATA.emps), N('amount'), ACC('acc','الحساب'), VCH('acc'), DT()],
-  sale: () => [C('seller','البياع','who',()=>DATA.sellers), T('client','اسم العميل','who'), T('project','رقم المشروع','msc'), N('amount'), DT()],
+  sale: () => [C('seller','البياع','who',()=>DATA.sellers), T('client','اسم العميل','who'), T('project','رقم المشروع','msc'), N('amount'), DT(), T('bayan','البيان (اختياري)','msc',false)],
   xfer: () => [ACC('acc','التحويل من'), ACC('acc2','التحويل إلى'), N('amount'), VCH('acc','acc2'), DT()],
   buy: () => [C('aclass','نوع الأصل','typ',()=>DATA.assets.classes),
               {...C('aitem','الأصل','typ',v=>DATA.assets.items[v.aclass]||[],false), show:v => (DATA.assets.items[v.aclass]||[]).length>0},
@@ -150,7 +150,7 @@ if (TYPE === 'cash') S.vals.voucher = S.vals.voucher || '';
 
 function fields() {
   const f = (FORMS[TYPE] || FORMS.pay)();
-  const perRow = multiOn() ? ROWF[TYPE] : saleBulk() ? ['seller','client','project','amount'] : batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
+  const perRow = multiOn() ? ROWF[TYPE] : saleBulk() ? ['seller','client','project','amount','bayan'] : batchOn() ? ['amount','voucher','freight','ship'].concat(TYPE === 'sale' || rowShip() ? ['project'] : []) : [];
   return f.filter(x => (!x.show || x.show(S.vals)) && !perRow.includes(x.key)).map(x => {
     if (x.key === 'party') return {...x, label: S.vals.kind === 'صرف' ? 'اسم المستلم' : (S.vals.kind === 'إيراد' ? 'اسم اللي دفع' : 'اسم اللي دفع / المستلم')};
     return x;
