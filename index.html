@@ -418,6 +418,9 @@ function stlCard() {
     b.onclick = () => { S.stl.who = k; build(); };
     card.append(b);
   });
+  const chk = el('button', {type:'button', class:'chip', style:'width:100%;margin-top:6px'}, '🔍 فحص تسويات محمد حسن من شيت البياعين');
+  chk.onclick = () => { if (tg && tg.sendData) tg.sendData(JSON.stringify({type:'stlcheck'})); };
+  card.append(chk);
   if (stlPaste()) STL_COLS.forEach(([k,label]) => {
     const t = el('textarea', {rows:'5', placeholder:label, style:'width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:10px;font:inherit'});
     t.value = S.stl[k] || ''; t.oninput = () => { S.stl[k] = t.value; summary(); };
