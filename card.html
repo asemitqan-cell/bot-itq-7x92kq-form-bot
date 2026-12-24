@@ -1,33 +1,64 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>كارت الرصيد</title>
+<title>كارت الحساب</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:12px;background:#FBF6EE;color:#1F1F1F;font-family:Tahoma,Arial,sans-serif}
-h1{font-size:18px;text-align:center}.tot{background:#1F1F1F;color:#fff;border-radius:14px;padding:14px;text-align:center}
+h1{font-size:19px;text-align:center;margin:4px 0 12px}
+.tot{background:#1F1F1F;color:#fff;border-radius:14px;padding:14px;text-align:center}
 .tot b{display:block;font-size:28px;color:#F2A65A}.card{background:#fff;border-radius:12px;padding:6px 12px;margin:8px 0 14px}
-.r{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #EFE7DA;font-size:14px}.r b{white-space:nowrap}
-small{color:#7A7266}#ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.r{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #EFE7DA;font-size:14px}.r b{white-space:nowrap}
+small{color:#7A7266;display:block;font-size:12px}#ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{padding:13px;border:0;border-radius:10px;font:inherit;background:#F2A65A;font-weight:bold;color:#1F1F1F}
+#sw{width:100%;margin-bottom:12px;background:#1F1F1F;color:#fff}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+th{background:#1F1F1F;color:#fff;padding:9px 6px;text-align:right}
+td{padding:9px 6px;border-bottom:1px solid #EFE7DA;vertical-align:top;overflow-wrap:anywhere}
+td.n,th.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.up{color:#B23A2B;font-weight:bold}.down{color:#1E7A46;font-weight:bold}
+.big{margin:14px 0;border:3px solid #F2A65A;background:#fff;border-radius:16px;padding:18px;text-align:center}
+.big b{display:block;font-size:40px;margin-top:4px}
+[hidden]{display:none!important}
 </style></head><body>
-<h1 id="t"></h1><div id="b"></div><div id="ops"></div>
+<h1 id="t"></h1><button id="sw"></button><div id="card"><div id="b"></div><div id="ops"></div></div><div id="st"></div>
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand();}
-const p=new URLSearchParams(location.search).get('d').replace(/-/g,'+').replace(/_/g,'/');
-const D=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0))));
+const P=new URLSearchParams(location.search);
+const bin=Uint8Array.from(atob(P.get('d').replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const D=JSON.parse(P.get('z')==='1'?pako.inflateRaw(bin,{to:'string'}):new TextDecoder().decode(bin));
+const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
 const f=n=>Number(n).toLocaleString('en-US');
-document.getElementById('t').textContent=D.title;
 D.b.forEach(x=>{
  const tot=el('div','tot',x.t);tot.append(el('b','',f(x.bal)));
  const card=el('div','card');
  card.append(el('div','r','الشهر ده: مدين '+f(x.dr)+' | دائن '+f(x.cr)));
- x.m.forEach(m=>{const r=el('div','r'),left=el('span','',m[3]);left.append(document.createElement('br'),el('small','',m[0]));
+ x.m.forEach(m=>{const r=el('div','r'),left=el('span','',m[3]);left.append(el('small','',m[0]));
   r.append(left,el('b','',m[1]+' '+f(m[2])));card.append(r);});
- document.getElementById('b').append(tot,card);
+ $('b').append(tot,card);
 });
 D.ops.forEach((name,j)=>{const b=el('button','',name);
  b.onclick=()=>tg.sendData(JSON.stringify({type:'qcard',k:D.k,i:D.i,j:j}));
- document.getElementById('ops').append(b);});
-</script></body></html>
+ $('ops').append(b);});
+
+const S=D.s, table=el('table'), head=el('tr');
+head.append(el('th','','الحركة'),el('th','n','المبلغ'),el('th','n','الباقي'));table.append(head);
+const row=(title,notes,amount,cls,left)=>{const tr=el('tr'),a=el('td','',title);
+ notes.forEach(t=>t&&a.append(el('small','',t)));
+ tr.append(a,el('td','n '+cls,amount),el('td','n',left));table.append(tr);};
+if(S.hid)row('رصيد سابق',[S.hid+' حركة أقدم'],'','',f(S.prev));
+S.r.forEach(r=>row(r[1],[r[0],r[2]],(r[3]>0?'+':'−')+f(Math.abs(r[3])),r[3]>0?'up':'down',f(r[4])));
+const sum=el('div','card');
+S.sum.forEach(x=>{const r=el('div','r');r.append(el('span','','إجمالي '+x[0]),el('b','',f(x[1])));sum.append(r);});
+const big=el('div','big',S.cap);big.append(el('b','',f(Math.abs(S.bal))),el('small','','جنيه'));
+if(S.r.length||S.hid)$('st').append(table,sum,big);else $('st').append(el('div','big','مفيش حركات مسجلة'));
+
+let open=D.open;
+const show=()=>{$('card').hidden=open;$('st').hidden=!open;
+ $('t').textContent=(open?'كشف حساب ':'')+D.title;$('sw').textContent=open?'رجوع للكارت':'📄 كشف حساب';};
+$('sw').onclick=()=>{open=!open;show();};
+show();
+</script>
+</body></html>
