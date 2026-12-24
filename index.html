@@ -645,6 +645,51 @@ function submit() {
   if (tg && tg.sendData) tg.sendData(data); else { console.log(data); alert('(تجربة خارج تليجرام)\n' + data); }
 }
 
+// ---------- لصق حركات الخزنة + تحديث كل التابات ----------
+async function cashPastePage() {
+  const root = document.getElementById('form'), send = document.getElementById('send');
+  const sumBox = document.getElementById('sum'); if (sumBox) sumBox.innerHTML = '';
+  document.getElementById('title').textContent = '📋 لصق حركات الخزنة';
+  let sub = null;
+  const chips = [['الخزنة الرئيسية', false], ['الخزنة الفرعية', true]].map(([label, v]) => {
+    const b = el('button', {type:'button', class:'chip', style:'width:100%;text-align:center;margin-top:6px'}, '○ ' + label);
+    b.onclick = () => { sub = v; chips.forEach(([c, l, x]) => c.textContent = (x === v ? '● ' : '○ ') + l); count(); };
+    return [b, label, v];
+  });
+  const box = el('div', {class:'card'});
+  chips.forEach(([b]) => box.append(b));
+  const area = el('textarea', {rows:'12', wrap:'off', placeholder:'الصق هنا السطور من الشيت (من عمود التاريخ لحد عمود المنصرف)'});
+  area.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:10px';
+  const info = el('div', {class:'note', style:'margin-top:8px'});
+  const box2 = el('div', {class:'card'}); box2.append(area, info);
+  const upd = el('button', {type:'button', class:'chip', style:'width:100%;text-align:center'}, '🔄 تحديث كل التابات من اليومية');
+  upd.onclick = () => post({type:'cpaste', act:'all'});
+  const box3 = el('div', {class:'card'}); box3.append(upd);
+  root.innerHTML = ''; root.append(box, box2, box3);
+  const lines = () => area.value.split('\n').filter(x => x.trim()).length;
+  function count() { info.textContent = 'عدد السطور: ' + lines(); }
+  function post(o) {
+    const data = JSON.stringify(o);
+    if (new TextEncoder().encode(data).length > 4096) return say('السطور كتير على مرة واحدة. قسّمها على دفعتين.');
+    if (tg && tg.sendData) tg.sendData(data); else say('(تجربة خارج تليجرام)');
+  }
+  function say(m) { if (tg && tg.showAlert) tg.showAlert(m); else alert(m); }
+  area.oninput = count; count();
+  send.textContent = 'مراجعة ✅';
+  send.onclick = async () => {
+    if (sub === null) return say('اختار الخزنة الأول.');
+    if (!lines()) return say('الصق السطور الأول.');
+    const o = {type:'cpaste', sub, text: area.value};
+    if (window.CompressionStream) {      // ضغط عشان سطور أكتر تدخل
+      const s = new Blob([area.value]).stream().pipeThrough(new CompressionStream('gzip'));
+      const bytes = new Uint8Array(await new Response(s).arrayBuffer());
+      o.z = btoa(String.fromCharCode(...bytes)); delete o.text;
+    }
+    post(o);
+  };
+}
+
+if (TYPE === 'cpaste') cashPastePage(); else {
 document.getElementById('send').onclick = submit;
 document.getElementById('title').textContent = '📝 ' + (DATA.titles[TYPE] || 'فورم');
 document.getElementById('who').textContent = TYPE === 'pay' && WHO ? 'البياع: ' + WHO : '';
@@ -652,6 +697,7 @@ if (TYPE === 'inc' && !(DATA.inc.l1 || []).length) {
   document.getElementById('warn').append(el('div', {class:'warn'}, 'تاب Income_Accounts في الشيت فاضي، فمفيش أنواع إيراد تظهر. املاه وبعدين اعمل /buildform تاني.'));
 }
 build();
+}
 </script>
 </body>
 </html>
