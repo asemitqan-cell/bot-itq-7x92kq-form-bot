@@ -13,6 +13,8 @@ h1{font-size:19px;text-align:center;margin:4px 0 12px;white-space:pre-line;line-
 .r{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #EFE7DA;font-size:14px}.r b{white-space:nowrap}
 small{color:#7A7266;display:block;font-size:12px}#ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{padding:13px;border:0;border-radius:10px;font:inherit;background:#F2A65A;font-weight:bold;color:#1F1F1F}
+#rg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:12px;align-items:end}
+input{width:100%;min-width:0;padding:10px 6px;border:1px solid #D9CFC0;border-radius:10px;font:inherit;background:#fff;color:#1F1F1F}
 #sw{width:100%;margin-bottom:12px;background:#1F1F1F;color:#fff}
 table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
 th{background:#1F1F1F;color:#fff;padding:9px 6px;text-align:right}
@@ -49,14 +51,19 @@ head.append(el('th','','الحركة'),el('th','n','المبلغ'),el('th','n','
 const row=(title,notes,amount,cls,left)=>{const tr=el('tr'),a=el('td','',title);
  notes.forEach(t=>t&&a.append(el('small','',t)));
  tr.append(a,el('td','n '+cls,amount),el('td','n',left));table.append(tr);};
-if(S.hid)row('رصيد سابق',[S.hid+' حركة أقدم'],'','',f(S.prev));
+if(S.hid||S.prev)row('رصيد سابق',[S.hid?S.hid+' حركة أقدم':''],'','',f(S.prev));
 S.r.forEach(r=>row(r[1],[r[0],r[2]],(r[3]>0?'+':'−')+f(Math.abs(r[3])),r[3]>0?'up':'down',f(r[4])));
 const sum=el('div','card');
 S.sum.forEach(x=>{const r=el('div','r');r.append(el('span','','إجمالي '+x[0]),el('b','',f(x[1])));sum.append(r);});
 const big=el('div','big',S.cap);big.append(el('b','',f(Math.abs(S.bal))),el('small','','جنيه'));
-if(S.r.length||S.hid){const pdf=el('button','','📄 PDF للطباعة أو المشاركة');pdf.id='pdf';
- pdf.onclick=()=>tg.sendData(JSON.stringify({type:'stpdf',k:D.k,i:D.i}));
+if(S.r.length||S.hid||S.prev){const pdf=el('button','','📄 PDF للطباعة أو المشاركة');pdf.id='pdf';
+ pdf.onclick=()=>tg.sendData(JSON.stringify({type:'stpdf',k:D.k,i:D.i,f:S.f,t:S.t}));
  $('st').append(table,sum,big,pdf);}else $('st').append(el('div','big','مفيش حركات مسجلة'));
+const rg=el('div');rg.id='rg';
+const day=(label,v)=>{const l=el('label','',label),i=el('input');i.type='date';i.value=v||'';l.append(i);rg.append(l);return i;};
+const df=day('من',S.f),dt=day('إلى',S.t),go=el('button','','عرض');
+go.onclick=()=>tg.sendData(JSON.stringify({type:'strange',k:D.k,i:D.i,f:df.value,t:dt.value}));
+rg.append(go);$('st').prepend(rg);
 
 let open=D.open;
 const show=()=>{$('card').hidden=open;$('st').hidden=!open;
