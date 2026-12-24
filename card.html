@@ -6,7 +6,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:12px;background:#FBF6EE;color:#1F1F1F;font-family:Tahoma,Arial,sans-serif}
-h1{font-size:19px;text-align:center;margin:4px 0 12px}
+h1{font-size:19px;text-align:center;margin:4px 0 12px;white-space:pre-line;line-height:1.7}
+#pdf{width:100%;margin-bottom:12px}
 .tot{background:#1F1F1F;color:#fff;border-radius:14px;padding:14px;text-align:center}
 .tot b{display:block;font-size:28px;color:#F2A65A}.card{background:#fff;border-radius:12px;padding:6px 12px;margin:8px 0 14px}
 .r{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #EFE7DA;font-size:14px}.r b{white-space:nowrap}
@@ -22,7 +23,7 @@ td.n,th.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
 .big b{display:block;font-size:40px;margin-top:4px}
 [hidden]{display:none!important}
 </style></head><body>
-<h1 id="t"></h1><button id="sw"></button><div id="card"><div id="b"></div><div id="ops"></div></div><div id="st"></div>
+<button id="sw"></button><h1 id="t"></h1><div id="card"><div id="b"></div><div id="ops"></div></div><div id="st"></div>
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand();}
 const P=new URLSearchParams(location.search);
@@ -53,11 +54,13 @@ S.r.forEach(r=>row(r[1],[r[0],r[2]],(r[3]>0?'+':'−')+f(Math.abs(r[3])),r[3]>0?
 const sum=el('div','card');
 S.sum.forEach(x=>{const r=el('div','r');r.append(el('span','','إجمالي '+x[0]),el('b','',f(x[1])));sum.append(r);});
 const big=el('div','big',S.cap);big.append(el('b','',f(Math.abs(S.bal))),el('small','','جنيه'));
-if(S.r.length||S.hid)$('st').append(table,sum,big);else $('st').append(el('div','big','مفيش حركات مسجلة'));
+if(S.r.length||S.hid){const pdf=el('button','','📄 PDF للطباعة أو المشاركة');pdf.id='pdf';
+ pdf.onclick=()=>tg.sendData(JSON.stringify({type:'stpdf',k:D.k,i:D.i}));
+ $('st').append(table,sum,big,pdf);}else $('st').append(el('div','big','مفيش حركات مسجلة'));
 
 let open=D.open;
 const show=()=>{$('card').hidden=open;$('st').hidden=!open;
- $('t').textContent=(open?'كشف حساب ':'')+D.title;$('sw').textContent=open?'رجوع للكارت':'📄 كشف حساب';};
+ $('t').textContent=(open?'كشف حساب\n':'')+D.title;$('sw').textContent=open?'رجوع للكارت':'📄 كشف حساب';};
 $('sw').onclick=()=>{open=!open;show();};
 show();
 </script>
