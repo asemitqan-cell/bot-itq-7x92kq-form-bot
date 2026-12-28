@@ -40,4 +40,4 @@ const g=document.getElementById('g');
 const it=document.getElementById('it');
 (D.it||[]).forEach(x=>{const r=document.createElement('div');r.className='r';r.innerHTML='<span></span><b></b>';r.children[0].textContent=x[0];r.children[1].textContent=f(x[1]);if(x[1]<0)r.children[1].className='neg';it.append(r);});
 if(!(D.it||[]).length)it.textContent='مفيش بيانات';
-</script></body></html>
+</script><button style="width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;font:inherit;font-weight:700;background:#F6AB11;color:#2F2F2F" onclick="Telegram.WebApp.sendData(JSON.stringify({type:'rvfresh'}))">🔄 حدّث الأرقام</button></body></html>

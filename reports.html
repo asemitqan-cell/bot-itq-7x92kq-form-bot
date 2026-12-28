@@ -73,9 +73,9 @@ function delta(cur, prev) {
   if (p === 0) return '<span class="pill same">— ثابت</span>';
   return p > 0 ? `<span class="pill up">▲ زاد ${p}%</span>` : `<span class="pill down">▼ قل ${Math.abs(p)}%</span>`;
 }
-function kpi(name, cur, prev, prevName, big) {
+function kpi(name, cur, prev, prevName, big, unit) {
   const k = el('div', 'kpi' + (big ? ' big' : ''));
-  k.innerHTML = `<div class="n">${esc(name)}</div><div class="v">${fmt(cur)} <small style="font-size:13px;font-weight:400">ج</small></div>` +
+  k.innerHTML = `<div class="n">${esc(name)}</div><div class="v">${fmt(cur)} <small style="font-size:13px;font-weight:400">${unit === undefined ? 'ج' : unit}</small></div>` +
     (prev !== undefined ? `<div class="cmp">${delta(cur, prev)}<span>${esc(prevName)}: ${fmt(prev)}</span></div>` : '');
   return k;
 }
@@ -106,9 +106,15 @@ function period(d, app) {
   $('s').textContent = (d.sub ? d.sub + ' - ' : '') + 'من ' + d.f + ' إلى ' + d.t + ' - آخر تحديث ' + d.u;
   rangeBox(d);
   const g = el('div', 'kpis');
-  d.kpis.forEach(k => g.append(kpi(k[0], k[1], k[2] === null ? undefined : k[2], d.prev, k[3])));
+  d.kpis.forEach(k => g.append(kpi(k[0], k[1], k[2] === null ? undefined : k[2], d.prev, k[3], k[4])));
   app.append(g);
   d.cards.forEach(c => {
+    if (c.type === 'text') {
+      const card = el('div', 'card'); card.append(el('h2', '', esc(c.title)));
+      c.items.forEach(x => card.append(el('div', 'note', esc(clean(x)))));
+      app.append(card);
+      return;
+    }
     if (c.type === 'bal') {
       const card = el('div', 'card'); card.append(el('h2', '', esc(c.title)));
       c.items.forEach(x => card.append(el('div', 'row',
@@ -121,8 +127,8 @@ function period(d, app) {
     if (c.type !== 'list') { app.append(bars(c.title, c.items, {dark: c.dark, cmp: d.prev})); return; }
     const card = el('div', 'card'); card.append(el('h2', '', esc(c.title)));
     c.items.forEach(x => card.append(el('div', 'row',
-      `<span>${esc(clean(x[1]))}<small>${esc(x[0])}</small></span><b>${x[2] > 0 ? '+' : ''}${fmt(x[2])}</b>`)));
-    if (!c.items.length) card.append(el('div', 'empty', 'مفيش حركات في الفترة دي'));
+      `<span>${esc(clean(x[1]))}<small>${esc(x[0])}</small></span><b>${!c.plain && x[2] > 0 ? '+' : ''}${fmt(x[2])}</b>`)));
+    if (!c.items.length) card.append(el('div', 'empty', c.plain ? 'مفيش' : 'مفيش حركات في الفترة دي'));
     if (c.more) card.append(el('div', 'empty', 'و' + c.more + ' حركة كمان موجودين في الـ PDF'));
     app.append(card);
   });
@@ -142,6 +148,9 @@ const VIEWS = {
       d.notes.forEach(n => c.append(el('div', 'note', `<small>${esc(n[0])}</small>${esc(n[1])}`)));
       app.append(c);
     }
+    const r = el('button', '', '🔄 حدّث الأرقام'); r.style.width = '100%';
+    r.onclick = () => tg.sendData(JSON.stringify({type: 'rvfresh'}));
+    app.append(r);
   },
   rep: period, sales: period, cus: period, adv: period,
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
