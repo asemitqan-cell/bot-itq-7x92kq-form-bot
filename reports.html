@@ -103,7 +103,7 @@ function rangeBox(d) {
 }
 function period(d, app) {
   $('t').textContent = d.title;
-  $('s').textContent = (d.sub ? d.sub + ' - ' : '') + 'من ' + d.f + ' إلى ' + d.t;
+  $('s').textContent = (d.sub ? d.sub + ' - ' : '') + 'من ' + d.f + ' إلى ' + d.t + ' - آخر تحديث ' + d.u;
   rangeBox(d);
   const g = el('div', 'kpis');
   d.kpis.forEach(k => g.append(kpi(k[0], k[1], k[2] === null ? undefined : k[2], d.prev, k[3])));
