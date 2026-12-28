@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>تقرير</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#F7F7F5;--ink:#4A4A4A;--mut:#777777;--or:#F6AB11;--or2:#FEF4DC;--line:#E8E8E5;--card:#FFFFFF}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:16px}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px}
 body{padding:0 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .top{background:var(--ink);color:var(--bg);margin:0 -12px 14px;padding:16px 16px 14px;border-radius:0 0 18px 18px}
 .top h1{margin:0;font-size:19px}
@@ -24,6 +25,12 @@ body{padding:0 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .pill{display:inline-block;white-space:nowrap;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
 .pill.up{background:var(--or);color:var(--ink)}
 .pill.down{background:var(--ink);color:var(--bg)}
+.pill.good{background:#E3F4E8;color:#1E7B43}
+.pill.bad{background:#FDE8E7;color:#B3261E}
+.g{color:#1E7B43}.r{color:#B3261E}
+details summary{cursor:pointer;list-style:none;text-align:center;background:var(--or);border-radius:10px;padding:12px;font-weight:700}
+.d{display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;margin-bottom:8px}
+.d b{text-align:left}
 .pill.same{background:var(--line);color:var(--mut)}
 .bar{margin:10px 0}
 .bar .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
@@ -65,18 +72,19 @@ const clean = s => String(s).replace(/_/g,' ');
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function delta(cur, prev) {
+const BAD = /مصروف|المنصرف|الخارج|علينا|عجز|مرتجع|خصم/;
+function delta(cur, prev, bad) {
   if (prev === undefined || prev === null) return '';
   if (!prev && !cur) return '<span class="pill same">— ثابت</span>';
   if (!prev) return '<span class="pill up">▲ جديد</span>';
   const p = Math.round((cur - prev) / Math.abs(prev) * 100);
   if (p === 0) return '<span class="pill same">— ثابت</span>';
-  return p > 0 ? `<span class="pill up">▲ زاد ${p}%</span>` : `<span class="pill down">▼ قل ${Math.abs(p)}%</span>`;
+  return `<span class="pill ${(p > 0) !== !!bad ? 'good' : 'bad'}">${p > 0 ? '▲ زاد' : '▼ قل'} ${Math.abs(p)}%</span>`;
 }
 function kpi(name, cur, prev, prevName, big, unit) {
   const k = el('div', 'kpi' + (big ? ' big' : ''));
   k.innerHTML = `<div class="n">${esc(name)}</div><div class="v">${fmt(cur)} <small style="font-size:13px;font-weight:400">${unit === undefined ? 'ج' : unit}</small></div>` +
-    (prev !== undefined ? `<div class="cmp">${delta(cur, prev)}<span>${esc(prevName)}: ${fmt(prev)}</span></div>` : '');
+    (prev !== undefined ? `<div class="cmp">${delta(cur, prev, BAD.test(name))}<span>${esc(prevName)}: ${fmt(prev)}</span></div>` : '');
   return k;
 }
 function bars(title, items, opts = {}) {
@@ -87,7 +95,7 @@ function bars(title, items, opts = {}) {
     const b = el('div', 'bar');
     b.innerHTML = `<div class="l"><span>${esc(clean(i[0]))}</span><b>${fmt(i[1])}</b></div>` +
       `<div class="track"><div class="fill${opts.dark ? ' dk' : ''}" style="width:${Math.max(3, Math.abs(i[1]) / max * 100)}%"></div></div>` +
-      (i.length > 2 && opts.cmp ? `<div class="cmp">${delta(i[1], i[2])}<span>${esc(opts.cmp)}: ${fmt(i[2])}</span></div>` : '');
+      (i.length > 2 && opts.cmp ? `<div class="cmp">${delta(i[1], i[2], opts.dark || BAD.test(title))}<span>${esc(opts.cmp)}: ${fmt(i[2])}</span></div>` : '');
     c.append(b);
   });
   return c;
@@ -118,19 +126,19 @@ function period(d, app) {
     if (c.type === 'bal') {
       const card = el('div', 'card'); card.append(el('h2', '', esc(c.title)));
       c.items.forEach(x => card.append(el('div', 'row',
-        `<span>${esc(clean(x[0]))}<small>أول الفترة: ${fmt(x[1])}</small><small>${esc(c.heads[0])}: ${fmt(x[2])}</small><small>${esc(c.heads[1])}: ${fmt(x[3])}</small></span><b>${fmt(x[4])}</b>`)));
+        `<span>${esc(clean(x[0]))}<small>أول الفترة: ${fmt(x[1])}</small><small>${esc(c.heads[0])}: ${fmt(x[2])}</small><small>${esc(c.heads[1])}: ${fmt(x[3])}</small></span><b class="${Math.round(x[4]) === Math.round(x[1]) ? '' : (x[4] > x[1]) !== (d.k === 'b_sup') ? 'g' : 'r'}">${x[4] > x[1] ? '▲ ' : x[4] < x[1] ? '▼ ' : ''}${fmt(x[4])}</b>`)));
       if (!c.items.length) card.append(el('div', 'empty', 'مفيش أرصدة في الفترة دي'));
       if (c.more) card.append(el('div', 'empty', 'و' + c.more + ' حساب كمان موجودين في الـ PDF'));
       app.append(card);
       return;
     }
     if (c.type !== 'list') { app.append(bars(c.title, c.items, {dark: c.dark, cmp: d.prev})); return; }
-    const card = el('div', 'card'); card.append(el('h2', '', esc(c.title)));
+    const wrap = el('div', 'card'), card = el('details'); card.append(el('summary', '', '📄 ' + esc(c.title))); wrap.append(card);
     c.items.forEach(x => card.append(el('div', 'row',
-      `<span>${esc(clean(x[1]))}<small>${esc(x[0])}</small></span><b>${!c.plain && x[2] > 0 ? '+' : ''}${fmt(x[2])}</b>`)));
+      `<span>${esc(clean(x[1]))}<small>${esc(x[0])}</small></span><b class="${c.plain || !x[2] ? '' : x[2] > 0 ? 'g' : 'r'}">${!c.plain && x[2] > 0 ? '+' : ''}${fmt(x[2])}</b>`)));
     if (!c.items.length) card.append(el('div', 'empty', c.plain ? 'مفيش' : 'مفيش حركات في الفترة دي'));
     if (c.more) card.append(el('div', 'empty', 'و' + c.more + ' حركة كمان موجودين في الـ PDF'));
-    app.append(card);
+    app.append(wrap);
   });
 }
 
@@ -151,6 +159,28 @@ const VIEWS = {
     const r = el('button', '', '🔄 حدّث الأرقام'); r.style.width = '100%';
     r.onclick = () => tg.sendData(JSON.stringify({type: 'rvfresh'}));
     app.append(r);
+  },
+  count(d, app) {
+    $('t').textContent = '🧮 جرد فعلي';
+    $('s').textContent = 'اكتب عدد الورق من كل فئة';
+    const card = el('div', 'card'), inputs = {}, total = el('div', 'kpi big');
+    const sum = () => d.den.reduce((s, x) => s + x * (+inputs[x].value || 0), 0) + (+inputs.coin.value || 0);
+    const show = () => total.innerHTML = `<div class="n">إجمالي اللي عديته</div><div class="v">${fmt(sum())} ج</div>`;
+    [...d.den, 'coin'].forEach(x => {
+      const row = el('div', 'd', `<span>${x === 'coin' ? 'فكة (مبلغ)' : 'فئة ' + x}</span>`), i = el('input'), v = el('b');
+      i.type = 'number'; i.min = 0; i.inputMode = x === 'coin' ? 'decimal' : 'numeric'; inputs[x] = i;
+      i.oninput = () => { v.textContent = fmt((x === 'coin' ? 1 : x) * (+i.value || 0)); show(); };
+      row.append(i, v); card.append(row);
+    });
+    const note = el('input'); note.placeholder = 'ملاحظات (لو فيه)'; card.append(note);
+    const go = el('button', '', '✅ سجّل الجرد'); go.style.width = '100%';
+    go.onclick = () => {
+      if (sum() <= 0) { go.textContent = 'اكتب العدد الأول'; return; }
+      const vals = {k_coin: +inputs.coin.value || 0, tnote: note.value};
+      d.den.forEach(x => vals['k_' + x] = Math.floor(+inputs[x].value || 0));
+      tg.sendData(JSON.stringify({type: 'kcount', vals}));
+    };
+    show(); app.append(card, total, go);
   },
   rep: period, sales: period, cus: period, adv: period,
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
