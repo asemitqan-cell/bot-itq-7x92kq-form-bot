@@ -231,6 +231,27 @@ const VIEWS = {
     };
     app.append(list, box, go);
   },
+  disc(d, app) {
+    $('t').textContent = '🔎 مراجعة الخصم';
+    const send = (q, fmt) => tg.sendData(JSON.stringify({type: 'disc', q, fmt}));
+    const i = el('textarea'); i.rows = 5; i.placeholder = 'أكواد المشاريع أو أسماء العملاء (كل واحد في سطر)'; i.value = d.q;
+    i.style.cssText = 'width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:10px';
+    const go = el('button', '', 'بحث'); go.style.cssText = 'width:100%;margin:8px 0 12px';
+    go.onclick = () => i.value.trim() ? send(i.value, '') : i.focus();
+    app.append(i, go);
+    if (!d.rows) return;
+    const wrap = el('div', 'card'); wrap.style.overflowX = 'auto';
+    const cell = (t, v) => `<${t} style="border:1px solid var(--line);padding:8px;text-align:center">${v}</${t}>`;
+    wrap.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:var(--or)">' +
+      ['اسم البائع', 'اسم العميل', 'كود المشروع', 'قيمة التعاقد'].map(h => cell('th', h)).join('') + '</tr>' +
+      d.rows.map(r => '<tr>' + [r[0], r[1], r[2] || '—', r[3].toLocaleString('en-US')].map(v => cell('td', esc(v))).join('') + '</tr>').join('') + '</table>';
+    if (d.count > d.rows.length) wrap.append(el('div', 'empty', 'ظاهر ' + d.rows.length + ' من ' + d.count + '، والباقي في الملف'));
+    app.append(wrap);
+    [['xlsx', '📊 ابعت Excel'], ['pdf', '📄 ابعت PDF']].forEach(([f, name]) => {
+      const b = el('button', '', name); b.style.cssText = 'width:100%;margin-bottom:8px';
+      b.onclick = () => send(d.q, f); app.append(b);
+    });
+  },
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
 };
 
