@@ -183,6 +183,54 @@ const VIEWS = {
     show(); app.append(card, total, go);
   },
   rep: period, sales: period, cus: period, adv: period,
+  bk_bal: period, bk_st: period, bk_inv: period, bk_pay: period, bk_conf: period,
+  bk_match(d, app) {
+    $('t').textContent = '🤝 مطابقة رصيدي';
+    const i = el('input'); i.type = 'number'; i.inputMode = 'decimal'; i.placeholder = 'الرصيد المستحق للبركة عندك';
+    const go = el('button', '', 'طابق'); go.style.cssText = 'width:100%;margin-top:10px';
+    go.onclick = () => i.value === '' ? i.focus() : tg.sendData(JSON.stringify({type: 'bkmatch', k: d.k, v: i.value}));
+    app.append(i, go);
+  },
+  bk_msg(d, app) {
+    $('t').textContent = '✉️ رسالة لحسابات إتقان';
+    const add = (name, e) => { const l = el('label', '', name); e.style.cssText = 'width:100%;margin:4px 0 10px;padding:10px;font:inherit'; l.append(e); app.append(l); return e; };
+    const mt = add('نوع الرسالة', el('select'));
+    Object.entries(d.types).forEach(([k, v]) => { const o = el('option', '', esc(v)); o.value = k; mt.append(o); });
+    const amount = add('المبلغ', el('input')), date = add('التاريخ', el('input')), ref = add('رقم الفاتورة / الإيصال', el('input')), note = add('التفاصيل', el('textarea'));
+    date.type = 'date';
+    const go = el('button', '', '📨 إرسال'); go.style.width = '100%';
+    go.onclick = () => note.value.trim() ? tg.sendData(JSON.stringify({type: 'bkmsg', k: d.k, mt: mt.value, amount: amount.value, date: date.value, ref: ref.value, note: note.value})) : note.focus();
+    app.append(go);
+  },
+  hr(d, app) {
+    $('t').textContent = '🧑‍💼 للموظفين';
+    const box = el('div'), list = el('datalist'); list.id = 'emps';
+    d.emps.forEach(n => { const o = el('option'); o.value = n; list.append(o); });
+    const add = (parent, name, e) => { const l = el('label', '', esc(name)); e.style.cssText = 'width:100%;margin:4px 0 10px;padding:10px;font:inherit'; l.append(e); parent.append(l); return e; };
+    const sel = add(app, 'النموذج', el('select'));
+    Object.entries(d.docs).forEach(([k, v]) => { const o = el('option', '', esc(v[0])); o.value = k; sel.append(o); });
+    let inputs = {};
+    const draw = () => {
+      box.innerHTML = ''; inputs = {};
+      d.docs[sel.value][1].forEach(([k, q, t]) => {
+        const i = add(box, q, el('input'));
+        if (t === 'date') i.type = 'date';
+        if (t === 'emp') i.setAttribute('list', 'emps');
+        inputs[k] = i;
+      });
+    };
+    sel.onchange = draw; draw();
+    const go = el('button', '', '✅ اعمل الملف'); go.style.width = '100%';
+    go.onclick = () => {
+      const vals = {};
+      for (const [k, i] of Object.entries(inputs)) {
+        if (!i.value.trim()) { i.focus(); return; }
+        vals[k] = i.type === 'date' ? i.value.split('-').reverse().join('/') : i.value.trim();
+      }
+      tg.sendData(JSON.stringify({type: 'hrmake', key: sel.value, vals}));
+    };
+    app.append(list, box, go);
+  },
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
 };
 
@@ -208,5 +256,5 @@ async function decode(s, z) {
   }
 })();
 </script>
-<div id="sign"><b>Accounting Department</b><span class="stampred">لم يتم الاعتماد</span><button id="askok" type="button">⬆️ اعتماد من قسم الحسابات</button></div><script>document.getElementById('askok').onclick=function(){var t=window.Telegram&&Telegram.WebApp;var r=window.REQ||{};r.type='askok';r.page='rep';if(t&&!(t.initDataUnsafe&&t.initDataUnsafe.query_id)){t.sendData(JSON.stringify(r));}else if(t&&'itqan_pay_log_bot'){t.openTelegramLink('https://t.me/itqan_pay_log_bot?start=apv_rep');t.close();}};</script></body>
+<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50"><span style="font:800 44px Tajawal,Tahoma,sans-serif;color:#C62828;border:4px solid #C62828;border-radius:12px;padding:8px 36px;opacity:.3;transform:rotate(-30deg);white-space:nowrap;direction:rtl">غير معتمد</span></div><div id="sign"><b>Accounting Department</b><span class="stampred">لم يتم الاعتماد</span><button id="askok" type="button">⬆️ اعتماد من قسم الحسابات</button></div><script>document.getElementById('askok').onclick=function(){var t=window.Telegram&&Telegram.WebApp;var r=window.REQ||{};r.type='askok';r.page='rep';if(t&&!(t.initDataUnsafe&&t.initDataUnsafe.query_id)){t.sendData(JSON.stringify(r));}else if(t&&'itqan_pay_log_bot'){t.openTelegramLink('https://t.me/itqan_pay_log_bot?start=apv_rep');t.close();}};</script></body>
 </html>
