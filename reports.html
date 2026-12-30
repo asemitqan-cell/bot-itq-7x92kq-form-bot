@@ -252,6 +252,13 @@ const VIEWS = {
       b.onclick = () => send(d.q, f); app.append(b);
     });
   },
+  who(d, app) {
+    $('t').textContent = '👀 مين شغال على البوت';
+    const card = el('div', 'card');
+    d.rows.forEach(r => card.append(el('div', 'row', `<span>${esc(r[0])}<small>${esc(r[1])} - ${esc(r[3])} - ${r[4]} مرة</small></span><b>${esc(r[2])}</b>`)));
+    if (!d.rows.length) card.append(el('div', 'empty', 'لسه مفيش حد'));
+    app.append(card);
+  },
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
 };
 
