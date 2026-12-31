@@ -259,6 +259,17 @@ const VIEWS = {
     if (!d.rows.length) card.append(el('div', 'empty', 'لسه مفيش حد'));
     app.append(card);
   },
+  menu(d, app) {
+    $('t').textContent = '📋 القايمة';
+    d.groups.forEach(([title, list]) => {
+      const card = el('div', 'card'); card.append(el('h2', '', esc(title)));
+      list.forEach(([name, data]) => {
+        const b = el('button', '', esc(name)); b.style.cssText = 'width:100%;margin-bottom:8px';
+        b.onclick = () => tg.sendData(JSON.stringify({type: 'menu', d: data})); card.append(b);
+      });
+      app.append(card);
+    });
+  },
   b_cli: period, b_sup: period, b_cus: period, b_adv: period, cash: period
 };
 
